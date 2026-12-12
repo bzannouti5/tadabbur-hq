@@ -78,7 +78,7 @@
     };
     /* allowlist: نفس حساب المدير المعتمد فالمنصة (ADMIN_EMAILS فـ auth_trial_module.js) */
     var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com'];
-    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', auth: null };
+    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, auth: null };
 
     /* --------------------------------------------- قياس الشاشة والكاميرا */
     /* أبعاد الغرفة بعد الإسقاط (نفس زوايا الكاميرا في style.css) */
@@ -849,7 +849,16 @@
             'auth/cancelled-popup-request': 'تسنّى شوية وعاود.',
             'auth/network-request-failed': 'ما كاينش اتصال بالإنترنت دابا.',
             'auth/operation-not-allowed': 'الدخول بـGoogle ماشي مفعّل فهاد المشروع.',
-            'auth/internal-error': 'خطأ داخلي من خدمة الدخول. عاود جرّب.'
+            'auth/internal-error': 'خطأ داخلي من خدمة الدخول. عاود جرّب.',
+            'auth/invalid-email': 'الإيميل ماشي صحيح.',
+            'auth/missing-password': 'كتب كلمة السر.',
+            'auth/user-disabled': 'هاد الحساب موقوف. تواصل مع إدارة المنصة.',
+            'auth/too-many-requests': 'محاولات كثيرة. تسنّى شوية وعاود.',
+            'auth/user-not-found': 'الإيميل ولا كلمة السر ماشي صحيحين.',
+            'auth/wrong-password': 'الإيميل ولا كلمة السر ماشي صحيحين.',
+            'auth/invalid-credential': 'الإيميل ولا كلمة السر ماشي صحيحين.',
+            'auth/invalid-login-credentials': 'الإيميل ولا كلمة السر ماشي صحيحين.',
+            'auth/web-storage-unsupported': 'المتصفح مانع التخزين، والدخول ما يقدرش يتسجل.'
         };
         return m[code] || ('تعذّر الدخول: ' + (code || (err && err.message) || 'خطأ غير معروف'));
     }
@@ -862,17 +871,94 @@
             inner + '</div></div>';
     }
 
+    function denyText() {
+        if (!AUTH.denied) return '';
+        if (AUTH.denyWhy === 'verify') {
+            return 'الإيميل <b dir="ltr">' + esc(AUTH.denied) + '</b> مسموح، ولكن ما تأكّدش. حلّ الرسالة اللي وصلاتك من Firebase وفعّل الحساب، ومن بعد عاود الدخول.';
+        }
+        return 'الحساب <b dir="ltr">' + esc(AUTH.denied) + '</b> ما عندوش صلاحية الدخول للمقر.';
+    }
+
+    /* WebView (تطبيق مدمج): Google كيمنع فيه OAuth، والنافذة المنبثقة ما كتخدمش.
+       علامة أندرويد: «; wv)» فاليوزر إيجنت. علامة iOS: بلا «Safari». */
+    function inWebView() {
+        try {
+            var ua = navigator.userAgent || '';
+            if (/;\s*wv\)/i.test(ua) || /WebView/i.test(ua)) return true;
+            if (/(iPhone|iPod|iPad).*AppleWebKit/i.test(ua) && !/Safari\//i.test(ua)) return true;
+            return false;
+        } catch (e) { return false; }
+    }
+
     function loginHTML() {
+        var gicon = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.7c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.4-4.1 6.4-10.1 6.4-17.6z"/><path fill="#FBBC05" d="M10.4 28.7a14.5 14.5 0 0 1 0-9.4l-7.8-6.1a24 24 0 0 0 0 21.6l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.6-5.9c-2 1.4-4.8 2.4-8.2 2.4-6.4 0-11.7-3.7-13.6-8.9l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+        var msg = AUTH.ok ? '<div class="gateok" id="gate-err">' + esc(AUTH.ok) + '</div>'
+            : ((AUTH.denied || AUTH.err)
+                ? '<div class="gateerr" id="gate-err">' + (AUTH.denied ? denyText() : esc(AUTH.err)) + '</div>'
+                : '<div class="gateerr" id="gate-err" hidden></div>');
         return gateHTML(
-            '<p class="gatenote">هاد المقر مخصص لحساب المدير ديال المنصة. سجّل بنفس حساب Google اللي كتخدم بيه فالمنصة، ماشي بحساب جديد.</p>' +
-            (AUTH.denied ? '<div class="gateerr">الحساب <b dir="ltr">' + esc(AUTH.denied) + '</b> ما عندوش صلاحية الدخول للمقر.</div>' : '') +
-            (AUTH.err ? '<div class="gateerr">' + esc(AUTH.err) + '</div>' : '') +
+            '<p class="gatenote">سجّل بحساب المدير ديال المنصة — نفس حساب Google اللي كتخدم بيه فالمنصة.</p>' +
+            msg +
             '<button type="button" class="gbtn" data-act="signin"' + (AUTH.busy ? ' disabled' : '') + '>' +
-            '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.7c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.4-4.1 6.4-10.1 6.4-17.6z"/><path fill="#FBBC05" d="M10.4 28.7a14.5 14.5 0 0 1 0-9.4l-7.8-6.1a24 24 0 0 0 0 21.6l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.6-5.9c-2 1.4-4.8 2.4-8.2 2.4-6.4 0-11.7-3.7-13.6-8.9l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>' +
-            (AUTH.busy ? 'جاري الدخول…' : 'الدخول بحساب Google') +
+            gicon + (AUTH.busy ? 'جاري الدخول…' : 'الدخول بحساب Google') +
             '</button>' +
+            '<button type="button" class="galink" data-act="alt-toggle" aria-expanded="' + (AUTH.alt ? 'true' : 'false') + '">طرق أخرى</button>' +
+            '<div class="galt"' + (AUTH.alt ? '' : ' hidden') + ' id="gate-alt">' +
+            '<form class="gateform" id="gate-form" novalidate>' +
+            '<label class="glabel" for="lg-email">الإيميل</label>' +
+            '<input class="gin" id="lg-email" name="email" type="email" dir="ltr" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com">' +
+            '<label class="glabel" for="lg-pass">كلمة السر</label>' +
+            '<input class="gin" id="lg-pass" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••">' +
+            '<button type="submit" class="gbtn primary" id="lg-go">دخول</button>' +
+            '</form>' +
+            '<button type="button" class="glink" data-act="forgot">نسيت كلمة السر؟</button>' +
+            '</div>' +
             '<p class="gatefoot">الحساب المسموح: <b dir="ltr">' + esc(DIRECTOR_EMAILS.join(' · ')) + '</b></p>'
         );
+    }
+
+    function gateMsg(text, ok) {
+        var el = document.getElementById('gate-err');
+        if (!el) return;
+        el.hidden = false;
+        el.className = ok ? 'gateok' : 'gateerr';
+        el.textContent = text;
+    }
+
+    function emailSignIn() {
+        var auth = AUTH.auth;
+        var em = String(((document.getElementById('lg-email') || {}).value) || '').trim();
+        var pw = String(((document.getElementById('lg-pass') || {}).value) || '');
+        if (!auth) { gateMsg('وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة.'); return; }
+        if (!em) { gateMsg('كتب الإيميل.'); return; }
+        if (!pw) { gateMsg('كتب كلمة السر.'); return; }
+        var btn = document.getElementById('lg-go');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري الدخول…'; }
+        AUTH.ok = ''; AUTH.err = ''; AUTH.denied = '';
+        auth.signInWithEmailAndPassword(em, pw).then(function () {
+            /* onAuthStateChanged هو اللي كيكمل */
+        }).catch(function (err) {
+            var code = (err && err.code) || '';
+            if (btn) { btn.disabled = false; btn.textContent = 'دخول'; }
+            gateMsg(authMsg(code, err));
+        });
+    }
+
+    function forgotPassword() {
+        var auth = AUTH.auth;
+        var em = String(((document.getElementById('lg-email') || {}).value) || '').trim();
+        if (!auth) { gateMsg('وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة.'); return; }
+        if (!em) { gateMsg('كتب الإيميل الأول، ومن بعد اضغط «نسيت كلمة السر».'); return; }
+        auth.sendPasswordResetEmail(em).then(function () {
+            gateMsg('صيفطنا ليك رابط فالإيميل، حلّو ودير كلمة سر جديدة.', true);
+        }).catch(function (err) {
+            var code = (err && err.code) || '';
+            if (code === 'auth/user-not-found') {
+                gateMsg('إلا كان هاد الإيميل عندو حساب، غادي توصلك رسالة فيها رابط كلمة السر.', true);
+                return;
+            }
+            gateMsg(authMsg(code, err));
+        });
     }
 
     function signIn() {
@@ -882,12 +968,34 @@
         var prov;
         try { prov = new window.firebase.auth.GoogleAuthProvider(); }
         catch (e) { AUTH.busy = false; AUTH.err = 'تعذّر تجهيز الدخول: ' + e.message; render(); return; }
+        var REDIRECT_CODES = [
+            'auth/popup-blocked',
+            'auth/popup-closed-by-user',
+            'auth/operation-not-supported-in-this-environment',
+            'auth/operation-not-allowed',
+            'auth/web-storage-unsupported',
+            'auth/cancelled-popup-request'
+        ];
+        function toRedirect() {
+            AUTH.busy = true;
+            AUTH.err = '';
+            render();
+            return auth.signInWithRedirect(prov).catch(function (e) {
+                AUTH.busy = false;
+                AUTH.err = authMsg((e && e.code) || '', e);
+                render();
+            });
+        }
+        /* داخل WebView (بحال APK) النافذة المنبثقة ما كتخدمش: نمشيو ديريكت للـredirect */
+        if (inWebView()) { toRedirect(); return; }
         auth.signInWithPopup(prov).then(function () {
             /* onAuthStateChanged هو اللي كيكمل */
         }).catch(function (err) {
             var code = (err && err.code) || '';
-            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-                try { auth.signInWithRedirect(prov); return; } catch (e) {}
+            var msg = String((err && err.message) || '');
+            if (REDIRECT_CODES.indexOf(code) >= 0 || /disallowed_useragent|webview/i.test(msg)) {
+                toRedirect();
+                return;
             }
             AUTH.busy = false;
             AUTH.err = authMsg(code, err);
@@ -897,7 +1005,10 @@
 
     function signOutUser() {
         AUTH.denied = '';
+        AUTH.denyWhy = '';
         AUTH.err = '';
+        AUTH.ok = '';
+        AUTH.alt = false;
         try { if (AUTH.auth) AUTH.auth.signOut(); } catch (e) {}
     }
 
@@ -936,10 +1047,11 @@
             AUTH.user = u || null;
             if (u && !allowed(u)) {
                 AUTH.denied = emailOf(u);
+                AUTH.denyWhy = (DIRECTOR_EMAILS.indexOf(emailOf(u)) >= 0 && u.emailVerified !== true) ? 'verify' : 'nope';
                 AUTH.user = null;
                 try { auth.signOut(); } catch (e) {}
             }
-            if (u && allowed(u)) { AUTH.denied = ''; AUTH.err = ''; }
+            if (u && allowed(u)) { AUTH.denied = ''; AUTH.denyWhy = ''; AUTH.err = ''; AUTH.ok = ''; AUTH.alt = false; }
             syncHQ();
             route();
         });
@@ -1089,6 +1201,15 @@
         var id = el.getAttribute('data-id');
         if (name === 'signin') { signIn(); return; }
         if (name === 'signout') { signOutUser(); return; }
+        if (name === 'forgot') { forgotPassword(); return; }
+        if (name === 'alt-toggle') {
+            AUTH.alt = !AUTH.alt;
+            var box = document.getElementById('gate-alt');
+            if (box) box.hidden = !AUTH.alt;
+            el.setAttribute('aria-expanded', AUTH.alt ? 'true' : 'false');
+            /* ما كنفتحوش الكيبورد أوتوماتيكياً على التيليفون */
+            return;
+        }
         if (name !== 'assign' && name !== 'assign-direct') { state.error = ''; }
         if (name !== 'assign-direct') { state.msg = ''; }
 
@@ -1291,6 +1412,11 @@
         render();
         window.scrollTo(0, 0);
     }
+
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (f && f.id === 'gate-form') { e.preventDefault(); emailSignIn(); }
+    });
 
     document.addEventListener('click', function (e) {
         var el = e.target.closest('[data-act]');
