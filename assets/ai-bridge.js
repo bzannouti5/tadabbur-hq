@@ -25,6 +25,31 @@
         el.style.opacity = '1';
     }
 
+
+    /* إصلاح احتياطي: بعض ردود الموديل كترجع JSON فيه أسطر جديدة، فكيتسرّب JSON خام للتسليم. */
+    function tidy(t) {
+        if (!t) return t;
+        var d = String(t.delivery || '');
+        if (d.indexOf('{') !== 0 && d.indexOf('"body"') < 0) return t;
+        var raw = d;
+        var a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+        if (a < 0 || b <= a) return t;
+        var s2 = raw.slice(a, b + 1);
+        var q = null;
+        try { q = JSON.parse(s2); } catch (e) {}
+        if (!q) {
+            try { q = JSON.parse(s2.replace(/[\u0000-\u001f]/g, function (m) {
+                return m === '\n' ? '\\n' : m === '\r' ? '\\r' : m === '\t' ? '\\t' : ' ';
+            })); } catch (e) {}
+        }
+        if (q && q.body) {
+            t.delivery = q.delivery || t.delivery.slice(0, 120);
+            t.body = q.body;
+            t.notes = q.notes || t.notes || [];
+        }
+        return t;
+    }
+
     function stamp() { return new Date().toISOString(); }
 
     function tick() {
@@ -66,7 +91,7 @@
             return r.json();
         }).then(function (data) {
             if (!data || !data.ok) throw new Error((data && data.error) || 'تعذّر الاتصال بالـbackend');
-            var t = data.task;
+            var t = tidy(data.task);
             a.status = 'submitted';
             a.delivery = { note: t.delivery, at: t.at, body: t.body, notes: t.notes || [] };
             a.ai = { state: 'done', id: t.id, model: t.model };
