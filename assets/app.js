@@ -6,19 +6,39 @@
     /* ------------------------------------------------------------ البيانات */
 
     var STAFF = [
-        { id: 's1', n: 1, title: 'مسؤول الفروض والاختبارات', short: 'الفروض', floor: 1, office: 'مكتب ١', unit: 'المعين (٣ شاشات)', state: 'يعمل', powers: 'يفتح تكليفات على وحدة المعين ويقترح نماذج للمراجعة، ولا ينشر شيئاً بنفسه', tasks: ['تطوير بنك الأسئلة ومراجعة توزيعها', 'مطابقة الفروض للأطر المرجعية', 'اختبار آليات التوليد وأدوات التصحيح'] },
-        { id: 's4', n: 4, title: 'مسؤول الملخصات والدروس', short: 'الملخصات', floor: 1, office: 'مكتب ٢', unit: 'ملخصات القرآن والدروس والبطاقات', state: 'يعمل', powers: 'يقترح تعديلات محتوى، والنشر بعد موافقتك', tasks: ['تنظيم الدروس حسب المستوى والمدخل', 'مراجعة المحتوى وربطه بالأطر المرجعية', 'مراقبة جودة المحتوى'] },
-        { id: 's5', n: 5, title: 'مسؤول النصوص والمراجع', short: 'النصوص', floor: 1, office: 'مكتب ٣', unit: 'دفاتر النصوص وتجاوزات الدروس', state: 'جزئي', powers: 'يجهّز النصوص ومراجعها، ولا تُنشر إلا بمصادقة بشرية', tasks: ['إدارة النصوص القرآنية والحديثية', 'تنظيم المراجع ومراجعة التوثيق', 'سلامة الكتابة والتشكيل'] },
-        { id: 's7', n: 7, title: 'مسؤول السيرة والأطلس', short: 'السيرة', floor: 1, office: 'مكتب ٤', unit: 'ملخصات السيرة (الأطلس غير موجود)', state: 'جزئي', powers: 'يراجع المعلومات التاريخية ويوثقها؛ الأطلس مشروع لم يبنَ بعد', tasks: ['توثيق المعلومات والتسلسل الزمني', 'مراجعة دقة المواقع والمسافات', 'ضوابط عدم تجسيد الأنبياء والصحابة'] },
-        { id: 's2', n: 2, title: 'مسؤول النقط والتلاميذ', short: 'النقط', floor: 2, office: 'مكتب ٥', unit: 'دفتر التنقيط وحقن مسار', state: 'يعمل', powers: 'يراجع مسار النقط والحفظ، ولا يكتب في بيانات أستاذ دون طلبه', tasks: ['دفتر التنقيط ولوائح التلاميذ', 'إدخال النقط وحساب المعدلات', 'المسح الذكي للوائح (غير موجود بعد)'] },
-        { id: 's3', n: 3, title: 'مسؤول التقارير والإحصائيات', short: 'التقارير', floor: 2, office: 'مكتب ٦', unit: 'شاشة التقارير وتقارير مسار', state: 'جزئي', powers: 'يقرأ نتائج الوحدات ويجهّز تقارير للمراجعة', tasks: ['التقارير التربوية وتقارير الأقسام', 'تحليل النتائج ومؤشرات الأداء', 'التصدير والطباعة'] },
-        { id: 's6', n: 6, title: 'مسؤول الجداول والتخطيط', short: 'الجداول', floor: 2, office: 'مكتب ٧', unit: 'التوزيع السنوي واستعمال الزمن', state: 'يعمل', powers: 'يراجع التخطيط مقابل الإنجاز ويقترح تصحيحاً', tasks: ['استعمال الزمن والتوزيع السنوي', 'المذكرة اليومية والجدولة الأسبوعية', 'الحصص المنجزة والمتبقية'] },
-        { id: 's8', n: 8, title: 'مسؤول التطوير والبرمجة', short: 'التطوير', floor: 2, office: 'مكتب ٨', unit: 'المستودع نفسه', state: 'جزئي', powers: 'لا يعدّل ملفات الإنتاج مباشرة: كل تغيير في فرع مع مراجعة وموافقتك', tasks: ['تطوير البنية والوحدات الجديدة', 'معالجة الأخطاء وتحسين الأداء', 'الحفاظ على استقرار المشروع'] },
-        { id: 's9', n: 9, title: 'مسؤول الجودة والاختبارات', short: 'الجودة', floor: 2, office: 'مكتب ٩', unit: 'لا شيء قائم اليوم', state: 'غير موجود', powers: 'يسجل الأخطاء ويوثقها؛ لا اختبار آلي في المنصة اليوم', tasks: ['اختبار كل وحدة واكتشاف الأخطاء', 'اختبار الهاتف والحاسوب', 'سلامة حفظ البيانات والصلاحيات'] },
-        { id: 's10', n: 10, title: 'مسؤول المستخدمين والدعم', short: 'الدعم', floor: 2, office: 'مكتب ١٠', unit: 'لوحة إدارة المستخدمين', state: 'جزئي', powers: 'يقرأ حسابات الأساتذة وحالاتها؛ لا نظام تذاكر بعد', tasks: ['حسابات الأساتذة وطلبات المساعدة', 'تنظيم الملاحظات والاقتراحات', 'إعداد الشروحات'] }
+        { id: 's1', n: 1, title: 'مسؤول الفروض والاختبارات', short: 'مسؤول الفروض', floor: 1, office: 'مكتب ١', unit: 'المعين (٣ شاشات)', state: 'يعمل', powers: 'يفتح تكليفات على وحدة المعين ويقترح نماذج للمراجعة، ولا ينشر شيئاً بنفسه', tasks: ['تطوير بنك الأسئلة ومراجعة توزيعها', 'مطابقة الفروض للأطر المرجعية', 'اختبار آليات التوليد وأدوات التصحيح'],
+          look: { skin: '#c98d63', hair: '#241d1a', shirt: '#3f6b8a', bottom: '#2f3b45', glasses: true, beard: true, h: 1 } },
+        { id: 's4', n: 4, title: 'مسؤول الملخصات والدروس', short: 'مسؤولة الملخصات', floor: 1, office: 'مكتب ٢', unit: 'ملخصات القرآن والدروس والبطاقات', state: 'يعمل', powers: 'تقترح تعديلات محتوى، والنشر بعد موافقتك', tasks: ['تنظيم الدروس حسب المستوى والمدخل', 'مراجعة المحتوى وربطه بالأطر المرجعية', 'مراقبة جودة المحتوى'],
+          look: { skin: '#e0b48c', hair: '#2a2320', hijab: '#7a5b8f', shirt: '#5c6f9c', bottom: '#3a3550', h: 0.97 } },
+        { id: 's5', n: 5, title: 'مسؤول النصوص والمراجع', short: 'مسؤول النصوص', floor: 1, office: 'مكتب ٣', unit: 'دفاتر النصوص وتجاوزات الدروس', state: 'جزئي', powers: 'يجهّز النصوص ومراجعها، ولا تُنشر إلا بمصادقة بشرية', tasks: ['إدارة النصوص القرآنية والحديثية', 'تنظيم المراجع ومراجعة التوثيق', 'سلامة الكتابة والتشكيل'],
+          look: { skin: '#a9714b', hair: '#1e1916', shirt: '#6b7f5a', bottom: '#3b3a33', beard: true, h: 1.03 } },
+        { id: 's7', n: 7, title: 'مسؤول السيرة والأطلس', short: 'مسؤول السيرة', floor: 1, office: 'مكتب ٤', unit: 'ملخصات السيرة (الأطلس غير موجود)', state: 'جزئي', powers: 'يراجع المعلومات التاريخية ويوثقها؛ الأطلس مشروع لم يبنَ بعد', tasks: ['توثيق المعلومات والتسلسل الزمني', 'مراجعة دقة المواقع والمسافات', 'ضوابط عدم تجسيد الأنبياء والصحابة'],
+          look: { skin: '#d9a678', hair: '#8f8f8f', shirt: '#8a6a4a', bottom: '#43413d', beard: true, glasses: true, h: 0.99 } },
+        { id: 's2', n: 2, title: 'مسؤول النقط والتلاميذ', short: 'مسؤول النقط', floor: 2, office: 'مكتب ٥', unit: 'دفتر التنقيط وحقن مسار', state: 'يعمل', powers: 'يراجع مسار النقط والحفظ، ولا يكتب في بيانات أستاذ دون طلبه', tasks: ['دفتر التنقيط ولوائح التلاميذ', 'إدخال النقط وحساب المعدلات', 'المسح الذكي للوائح (غير موجود بعد)'],
+          look: { skin: '#e0b48c', hair: '#2b2320', shirt: '#2f7f6f', bottom: '#2b3a38', h: 0.95 } },
+        { id: 's3', n: 3, title: 'مسؤول التقارير والإحصائيات', short: 'مسؤولة التقارير', floor: 2, office: 'مكتب ٦', unit: 'شاشة التقارير وتقارير مسار', state: 'جزئي', powers: 'تقرأ نتائج الوحدات وتجهّز تقارير للمراجعة', tasks: ['التقارير التربوية وتقارير الأقسام', 'تحليل النتائج ومؤشرات الأداء', 'التصدير والطباعة'],
+          look: { skin: '#c98d63', hair: '#241d1a', hijab: '#4d7d92', shirt: '#2f5d73', bottom: '#33414a', glasses: true, h: 0.98 } },
+        { id: 's6', n: 6, title: 'مسؤول الجداول والتخطيط', short: 'مسؤولة الجداول', floor: 2, office: 'مكتب ٧', unit: 'التوزيع السنوي واستعمال الزمن', state: 'يعمل', powers: 'تراجع التخطيط مقابل الإنجاز وتقترح تصحيحاً', tasks: ['استعمال الزمن والتوزيع السنوي', 'المذكرة اليومية والجدولة الأسبوعية', 'الحصص المنجزة والمتبقية'],
+          look: { skin: '#e8c3a0', hair: '#3b2b22', shirt: '#b98a3c', bottom: '#4a3b2a', h: 0.99 } },
+        { id: 's8', n: 8, title: 'مسؤول التطوير والبرمجة', short: 'مسؤول التطوير', floor: 2, office: 'مكتب ٨', unit: 'المستودع نفسه', state: 'جزئي', powers: 'لا يعدّل ملفات الإنتاج مباشرة: كل تغيير في فرع مع مراجعة وموافقتك', tasks: ['تطوير البنية والوحدات الجديدة', 'معالجة الأخطاء وتحسين الأداء', 'الحفاظ على استقرار المشروع'],
+          look: { skin: '#d9a678', hair: '#1f1b18', shirt: '#4a4a52', bottom: '#2a2a30', h: 1.01 } },
+        { id: 's9', n: 9, title: 'مسؤول الجودة والاختبارات', short: 'مسؤولة الجودة', floor: 2, office: 'مكتب ٩', unit: 'لا شيء قائم اليوم', state: 'غير موجود', powers: 'تسجل الأخطاء وتوثقها؛ لا اختبار آلي في المنصة اليوم', tasks: ['اختبار كل وحدة واكتشاف الأخطاء', 'اختبار الهاتف والحاسوب', 'سلامة حفظ البيانات والصلاحيات'],
+          look: { skin: '#c98d63', hair: '#2a2320', hijab: '#8a8f9a', shirt: '#5b6470', bottom: '#3a3f47', glasses: true, h: 0.95 } },
+        { id: 's10', n: 10, title: 'مسؤول المستخدمين والدعم', short: 'مسؤول الدعم', floor: 2, office: 'مكتب ١٠', unit: 'لوحة إدارة المستخدمين', state: 'جزئي', powers: 'يقرأ حسابات الأساتذة وحالاتها؛ لا نظام تذاكر بعد', tasks: ['حسابات الأساتذة وطلبات المساعدة', 'تنظيم الملاحظات والاقتراحات', 'إعداد الشروحات'],
+          look: { skin: '#8a5a3b', hair: '#141110', shirt: '#b5643c', bottom: '#33302c', beard: true, h: 1 } }
     ];
 
-    var GROUND_ROOMS = ['البهو والاستقبال', 'قاعة الاجتماعات', 'الأرشيف', 'غرفة المراجعة'];
+    /* أدوار تنظيمية ليست من العشرة: المدير العام، مدير الفريق، ومكتب شاغر */
+    var DIRECTOR = { id: 'dir', title: 'المدير العام', floor: 3, look: { skin: '#d9a678', hair: '#2b2320', shirt: '#2b3440', bottom: '#22282f', tie: true, beard: true, h: 1.02 } };
+    var LEAD = { id: 'tm', title: 'مدير الفريق', floor: 1, look: { skin: '#c98d63', hair: '#1e1916', shirt: '#46596e', bottom: '#2d333a', glasses: true, h: 1.01 } };
+
+    var ROOMS = [
+        { key: 'r1', label: 'البهو والاستقبال' },
+        { key: 'r2', label: 'قاعة الاجتماعات' },
+        { key: 'r3', label: 'الأرشيف' },
+        { key: 'r4', label: 'غرفة المراجعة' },
+        { key: 'brk', label: 'باحة الاستراحة', break: true }
+    ];
 
     var MODULES = [
         { name: 'المعين (الفروض)', state: 'يعمل' },
@@ -58,11 +78,8 @@
         if (!dateStr) return 'بلا موعد';
         var d = new Date(dateStr.length === 10 ? dateStr + 'T12:00:00' : dateStr);
         if (isNaN(d.getTime())) return dateStr;
-        try {
-            return d.toLocaleDateString('ar-MA', { day: 'numeric', month: 'long' });
-        } catch (e) {
-            return dateStr;
-        }
+        try { return d.toLocaleDateString('ar-MA', { day: 'numeric', month: 'long' }); }
+        catch (e) { return dateStr; }
     }
 
     function esc(s) {
@@ -86,6 +103,86 @@
         return null;
     }
 
+    function activeOf(staffId) {
+        for (var i = 0; i < assignments.length; i++) {
+            var a = assignments[i];
+            if (a.staffId === staffId && (a.status === 'assigned' || a.status === 'in_progress' || a.status === 'returned')) return a;
+        }
+        return null;
+    }
+    function waitingOf(staffId) {
+        for (var i = 0; i < assignments.length; i++) {
+            var a = assignments[i];
+            if (a.staffId === staffId && a.status === 'submitted') return a;
+        }
+        return null;
+    }
+
+    /* ------------------------------------------------ الشخصيات (SVG) */
+
+    function avatar(look) {
+        var L = look || {};
+        var skin = L.skin || '#d9a678';
+        var hair = L.hair || '#2b2320';
+        var shirt = L.shirt || '#3f6b8a';
+        var bottom = L.bottom || '#333a42';
+        var p = [];
+        p.push('<ellipse cx="32" cy="92.5" rx="15" ry="3.6" fill="rgba(37,31,33,.15)"/>');
+        p.push('<rect x="26" y="62" width="7" height="27" rx="3.4" fill="' + bottom + '"/>');
+        p.push('<rect x="31" y="62" width="7" height="27" rx="3.4" fill="' + bottom + '"/>');
+        p.push('<rect x="23.5" y="86" width="11" height="5.4" rx="2.6" fill="#2a2320"/>');
+        p.push('<rect x="29.5" y="86" width="11" height="5.4" rx="2.6" fill="#2a2320"/>');
+        p.push('<rect x="14" y="37" width="7.5" height="24" rx="3.6" fill="' + shirt + '" opacity=".88"/>');
+        p.push('<rect x="42.5" y="37" width="7.5" height="24" rx="3.6" fill="' + shirt + '" opacity=".88"/>');
+        p.push('<rect x="19" y="32" width="26" height="34" rx="9" fill="' + shirt + '"/>');
+        if (L.tie) {
+            p.push('<path d="M32 32h.1" stroke="#000" stroke-width="0"/>');
+            p.push('<path d="M29.5 32l2.5 3 2.5-3z" fill="#f2f0ec"/>');
+            p.push('<path d="M32 35l2.6 3.2-2.6 11-2.6-11z" fill="#8f2d35"/>');
+        }
+        p.push('<rect x="29" y="25" width="6" height="8" rx="2" fill="' + skin + '" opacity=".95"/>');
+        if (L.hijab) {
+            p.push('<path d="M32 6.5c-8.4 0-14 6.3-14 14.6 0 4.7 1.8 8.7 4.7 11.5L19 48.5h26l-3.7-15.9c2.9-2.8 4.7-6.8 4.7-11.5C46 12.8 40.4 6.5 32 6.5z" fill="' + L.hijab + '"/>');
+            p.push('<ellipse cx="32" cy="21" rx="8.2" ry="9.8" fill="' + skin + '"/>');
+        } else {
+            p.push('<circle cx="32" cy="20.5" r="11" fill="' + skin + '"/>');
+            if (L.long) {
+                p.push('<path d="M19 20a13 13 0 0 1 26 0v17c0 2.4-2.2 4-4 3.2V21a9 9 0 0 0-18 0v19.2c-1.8.8-4-.8-4-3.2z" fill="' + hair + '"/>');
+                p.push('<path d="M21 19.6a11 11 0 0 1 22 0 13 13 0 0 0-22 0z" fill="' + hair + '"/>');
+            } else {
+                p.push('<path d="M21 19.4a11 11 0 0 1 22 0z" fill="' + hair + '"/>');
+            }
+            if (L.beard) p.push('<path d="M23.4 22.5c.7 6 4 9.3 8.6 9.3s7.9-3.3 8.6-9.3c-1.6 3.4-4.6 5-8.6 5s-7-1.6-8.6-5z" fill="' + hair + '" opacity=".92"/>');
+        }
+        if (L.glasses) {
+            p.push('<g fill="none" stroke="#2a2320" stroke-width="1.5" opacity=".85"><circle cx="27" cy="20.5" r="3.6"/><circle cx="37" cy="20.5" r="3.6"/><path d="M30.6 20.5h2.8"/></g>');
+        } else {
+            p.push('<circle cx="27.4" cy="20.4" r="1.15" fill="#2a2320"/><circle cx="36.6" cy="20.4" r="1.15" fill="#2a2320"/>');
+        }
+        if (!L.beard) p.push('<path d="M29 26.4c1 1 4.9 1 6 0" stroke="#8a5b4a" stroke-width="1.1" fill="none" opacity=".7"/>');
+        return '<svg viewBox="0 0 64 96" role="img" aria-hidden="true">' + p.join('') + '</svg>';
+    }
+
+    /* ------------------------------------------------------------ التخزين */
+
+    function load(key, fallback) {
+        try {
+            var raw = window.localStorage.getItem(key);
+            if (!raw) return fallback;
+            var parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : fallback;
+        } catch (e) { return fallback; }
+    }
+
+    var storageOK = true;
+    function save(key, value) {
+        try { window.localStorage.setItem(key, JSON.stringify(value)); storageOK = true; }
+        catch (e) { storageOK = false; }
+    }
+
+    var assignments = load(KEY_A, null);
+    var log = load(KEY_L, null);
+
     var SEED = [
         {
             id: 'a1', title: 'مراجعة أخطاء التعرف على الأسماء في استيراد مسار',
@@ -105,7 +202,7 @@
             id: 'a3', title: 'فحص حفظ النقط على الهاتف',
             brief: 'التأكد من أن النقط المدخلة على الهاتف تبقى بعد إغلاق المتصفح، وعلى جهازين مختلفين.',
             outputs: 'نتيجة الفحص: يعمل أو لا يعمل، مع الخطوات', due: iso(6), priority: 'عادي', staffId: 's9', status: 'assigned', demo: true,
-            history: [{ at: nowISO(), label: 'أُنشئ التكليف وأُسند إلى مسؤول الجودة' }]
+            history: [{ at: nowISO(), label: 'أُنشئ التكليف وأُسند إلى مسؤولة الجودة' }]
         }
     ];
 
@@ -116,31 +213,8 @@
         { at: nowISO(), text: 'تكليف جديد: فحص حفظ النقط على الهاتف — أُسند إلى الجودة' }
     ];
 
-    /* ------------------------------------------------------------ التخزين */
-
-    function load(key, fallback) {
-        try {
-            var raw = window.localStorage.getItem(key);
-            if (!raw) return fallback;
-            var parsed = JSON.parse(raw);
-            return Array.isArray(parsed) ? parsed : fallback;
-        } catch (e) {
-            return fallback;
-        }
-    }
-
-    var storageOK = true;
-    function save(key, value) {
-        try {
-            window.localStorage.setItem(key, JSON.stringify(value));
-            storageOK = true;
-        } catch (e) {
-            storageOK = false;
-        }
-    }
-
-    var assignments = load(KEY_A, SEED);
-    var log = load(KEY_L, SEED_LOG);
+    if (!assignments) assignments = SEED.slice();
+    if (!log) log = SEED_LOG.slice();
 
     function persist() {
         save(KEY_A, assignments);
@@ -157,25 +231,48 @@
     var state = {
         view: 'home',
         floor: 2,
-        yaw: -14,
-        zoom: 1.05,
+        yaw: -12,
+        zoom: 0.9,
         selected: null,
         open: null,
         filter: 'all',
+        away: {},
         draft: { title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' },
+        newTask: { staffId: '', title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' },
         delivery: '',
         review: '',
-        error: ''
+        error: '',
+        msg: ''
     };
 
-    var TILE_W = 172, TILE_H = 122, GAP_X = 30, GAP_Y = 38;
+    var TILE_W = 218, TILE_H = 200, GAP_X = 26, GAP_Y = 96;
+
+    /* ------------------------------------------------------- رسم المقر */
+
+    function entity(id) {
+        if (id === 'dir') {
+            return { id: 'dir', title: DIRECTOR.title, short: 'المدير العام', floor: 3, office: 'الطابق الثالث، مكتب المدير العام',
+                unit: 'منصة تَدَبُّر كلها', state: 'يعمل', look: DIRECTOR.look,
+                powers: 'يصدر التكليفات ويعتمد النتائج ويقرر ما يُنشر. لا يكتب في المنصة من هنا.',
+                tasks: ['إصدار التكليفات ومتابعتها', 'اعتماد ما يُنشر في المنصة', 'مراجعة حالة كل وحدة'] };
+        }
+        if (id === 'tm') {
+            return { id: 'tm', title: LEAD.title, short: 'مدير الفريق', floor: 1, office: 'الطابق الأول، مكتب مدير الفريق',
+                unit: 'دور تنسيقي بين الموظفين والمدير العام', state: 'جزئي', look: LEAD.look,
+                powers: 'دور معرّف في الهيكل: يستقبل التكليف ويوزّعه على الموظفين ويتابع تقدّمه. لا يشغله أحد اليوم، والتكليفات تُسند مباشرة من المدير العام.',
+                tasks: ['توزيع التكليفات على الموظفين (واجهة)', 'متابعة التقدم وتنبيه المتأخر', 'رفع ما يحتاج قراراً إلى المدير العام'] };
+        }
+        return staffById(id);
+    }
 
     function tilesFor(floor) {
-        if (floor === 0) return GROUND_ROOMS.map(function (r) { return { key: r, label: r, room: true }; });
-        if (floor === 3) return [{ key: 'dir', label: 'مكتب المدير العام', director: true }];
-        return STAFF.filter(function (s) { return s.floor === floor; }).map(function (s) {
-            return { key: s.id, label: s.office, staff: s };
+        if (floor === 0) return ROOMS.map(function (r) { return { key: r.key, label: r.label, room: true, breakRoom: !!r.break }; });
+        if (floor === 3) return [{ key: 'dir', kind: 'director' }];
+        var out = STAFF.filter(function (s) { return s.floor === floor; }).map(function (s) {
+            return { key: s.id, kind: 'staff', staff: s };
         });
+        if (floor === 1) { out.push({ key: 'tm', kind: 'lead' }); out.push({ key: 'vac', kind: 'vacant' }); }
+        return out;
     }
 
     function grid(n) {
@@ -183,11 +280,31 @@
         return { cols: cols, rows: Math.ceil(n / cols) };
     }
 
-    /* ------------------------------------------------------------- العرض */
-
     function tag(state_) {
         var cls = state_ === 'يعمل' ? 'ok' : state_ === 'جزئي' ? 'part' : 'none';
         return '<span class="tag ' + cls + '">' + esc(state_) + '</span>';
+    }
+
+    function plateFor(s) {
+        if (state.away[s.id]) return { cls: 'away', label: 'في باحة الاستراحة', task: '', away: true };
+        var a = activeOf(s.id);
+        if (a) return { cls: 'busy', label: 'مشغول بتكليف', task: a.title };
+        var w = waitingOf(s.id);
+        if (w) return { cls: 'wait', label: 'بانتظار المراجعة', task: w.title };
+        return { cls: 'free', label: 'متاح الآن', task: '' };
+    }
+
+    function plateHTML(s) {
+        var p = plateFor(s);
+        return '<button type="button" class="plate" data-act="select" data-id="' + s.id + '">' +
+            '<span class="pname">' + esc(s.short) + '</span>' +
+            '<span class="pstate ' + p.cls + '">' + esc(p.label) + '</span>' +
+            (p.task ? '<span class="ptask">' + esc(p.task) + '</span>' : '<span class="pnone">' + (p.away ? 'حركة توضيحية' : 'بلا تكليف مسجّل') + '</span>') +
+            '</button>';
+    }
+
+    function figureHTML(look, cls) {
+        return '<div class="fig ' + (cls || '') + '">' + avatar(look) + '</div>';
     }
 
     function sceneHTML() {
@@ -195,22 +312,60 @@
         var g = grid(tiles.length);
         var originX = ((g.cols - 1) * (TILE_W + GAP_X)) / 2;
         var originY = ((g.rows - 1) * (TILE_H + GAP_Y)) / 2;
-        var planeW = g.cols * TILE_W + (g.cols - 1) * GAP_X + 60;
-        var planeH = g.rows * TILE_H + (g.rows - 1) * GAP_Y + 60;
+        var planeW = g.cols * TILE_W + (g.cols - 1) * GAP_X + 64;
+        var planeH = g.rows * TILE_H + (g.rows - 1) * GAP_Y + 64;
 
         var inner = tiles.map(function (t, i) {
             var col = i % g.cols, row = Math.floor(i / g.cols);
             var x = col * (TILE_W + GAP_X) - originX;
             var y = row * (TILE_H + GAP_Y) - originY;
-            var cls = 'tile' + (t.director ? ' is-director' : '') + (t.room ? ' is-room' : '') + (state.selected === t.key ? ' is-selected' : '');
-            var dot = t.staff ? '<span class="dot ' + (t.staff.state === 'يعمل' ? 'ok' : t.staff.state === 'جزئي' ? 'part' : 'none') + '"></span>' : '';
-            var label = t.staff ? esc(t.staff.short) : esc(t.label);
-            var act = t.staff ? ' data-act="select" data-id="' + t.staff.id + '"' : ' disabled';
-            return '<div class="' + cls + '" style="width:' + TILE_W + 'px;height:' + TILE_H + 'px;transform:translate(-50%,-50%) translate3d(' + x + 'px,' + y + 'px,0)">' +
-                '<div class="desk" aria-hidden="true"><i></i><b></b></div>' +
-                '<div class="anchor"><button type="button" class="stand"' + act + '>' +
-                (t.director ? '<span class="role">المدير العام</span>' : '') +
-                '<span class="name">' + label + '</span>' + dot + '</button></div></div>';
+            var style = 'width:' + TILE_W + 'px;height:' + TILE_H + 'px;transform:translate(-50%,-50%) translate3d(' + x + 'px,' + y + 'px,0)';
+            var cls = 'tile', stand = '';
+
+            if (t.kind === 'staff') {
+                var s = t.staff;
+                cls += state.selected === s.id ? ' is-selected' : '';
+                cls += state.away[s.id] ? ' is-away' : '';
+                stand = '<div class="anchor"><div class="stand">' + figureHTML(s.look) + plateHTML(s) + '</div></div>';
+            } else if (t.kind === 'director' || t.kind === 'lead') {
+                var e = t.kind === 'director' ? DIRECTOR : LEAD;
+                cls += t.kind === 'director' ? ' is-director' : ' is-lead';
+                cls += state.selected === e.id ? ' is-selected' : '';
+                var sub = t.kind === 'director' ? 'الطابق الثالث' : 'دور تنسيقي (واجهة)';
+                stand = '<div class="anchor"><div class="stand">' + figureHTML(e.look) +
+                    '<button type="button" class="plate" data-act="select" data-id="' + e.id + '">' +
+                    '<span class="pname">' + esc(e.title) + '</span>' +
+                    '<span class="pstate ' + (t.kind === 'director' ? 'busy' : 'wait') + '">' + esc(sub) + '</span>' +
+                    '</button></div></div>';
+            } else if (t.kind === 'vacant') {
+                cls += ' is-vacant';
+                stand = '<div class="anchor"><div class="stand"><div class="plate is-static" style="width:170px;border-style:dashed;background:#fffdfb">' +
+                    '<span class="pname">مكتب شاغر</span>' +
+                    '<span class="pstate away">بلا موظف</span>' +
+                    '<span class="pnone">لم يُشغَل بعد</span></div></div></div>';
+            } else if (t.breakRoom) {
+                cls += ' is-break';
+                var who = STAFF.filter(function (s) { return state.away[s.id]; });
+                stand = '<div class="anchor"><div class="stand">' +
+                    (who.length ? who.map(function (s) { return '<div class="fig" style="width:56px;height:72px;margin:0 2px">' + avatar(s.look) + '</div>'; }).join('') : '') +
+                    '<div class="plate is-static"><span class="pname">باحة الاستراحة</span>' +
+                    '<span class="pstate ' + (who.length ? 'away' : 'free') + '">' + (who.length ? 'فيها ' + who.length + ' الآن' : 'فارغة الآن') + '</span>' +
+                    '<span class="pnone">حركة توضيحية</span></div></div></div>';
+            } else {
+                cls += ' is-room';
+                stand = '<div class="anchor"><div class="stand"><div class="plate is-static">' +
+                    '<span class="pname">' + esc(t.label) + '</span>' +
+                    '<span class="pnone">قاعة مشتركة</span></div></div></div>';
+            }
+
+            var tagHTML = t.kind === 'staff'
+                ? '<span class="officetag"><b>' + esc(t.staff.office) + '</b></span>'
+                : t.kind === 'director' ? '<span class="officetag"><b>الطابق ٣</b></span>'
+                : t.kind === 'lead' ? '<span class="officetag"><b>مكتب مدير الفريق</b></span>'
+                : t.kind === 'vacant' ? '<span class="officetag"><b>شاغر</b></span>' : '';
+            return '<div class="' + cls + '" data-key="' + esc(t.key) + '" style="' + style + '">' + tagHTML +
+                '<div class="desk" aria-hidden="true"><i></i><b></b></div>' + stand +
+                (t.kind === 'staff' ? '<span class="plant" aria-hidden="true"></span>' : '') + '</div>';
         }).join('');
 
         return '<div class="world" style="--yaw:' + state.yaw + 'deg;--zoom:' + state.zoom + '">' +
@@ -218,21 +373,47 @@
     }
 
     function floorLabel() {
-        if (state.floor === 3) return 'مكتب المدير العام';
-        if (state.floor === 0) return 'الطابق الأرضي';
+        if (state.floor === 3) return 'الطابق الثالث — مكتب المدير العام';
+        if (state.floor === 0) return 'الطابق الأرضي — القاعات المشتركة وباحة الاستراحة';
         return state.floor === 1 ? 'الطابق الأول — المحتوى التعليمي' : 'الطابق الثاني — البيانات والبناء';
     }
 
-    function homeHTML() {
-        var cards = tilesFor(state.floor).filter(function (t) { return t.staff; }).map(function (t) {
-            var s = t.staff;
-            return '<button type="button" class="card-btn" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
-                '<span class="t">' + esc(s.title) + '</span>' + tag(s.state) + '</button>';
-        }).join('');
+    function mobileCards() {
+        if (state.floor === 0) {
+            return '<div class="mcards only-narrow">' + ROOMS.map(function (r) {
+                return '<div class="mcard" style="cursor:default"><div class="mtxt"><span class="mname">' + esc(r.label) + '</span><span class="mtask">قاعة مشتركة</span></div></div>';
+            }).join('') + '</div>';
+        }
+        if (state.floor === 3) {
+            return '<div class="mcards only-narrow"><button type="button" class="mcard" data-act="select" data-id="dir" aria-pressed="' + (state.selected === 'dir') + '">' +
+                '<span class="mfig">' + avatar(DIRECTOR.look) + '</span><span class="mtxt"><span class="mname">المدير العام</span>' +
+                '<span class="mstate">الطابق الثالث — مكتب المدير العام</span><span class="mtask">يصدر التكليفات ويعتمد النتائج</span></span></button></div>';
+        }
+        var list = STAFF.filter(function (s) { return s.floor === state.floor; });
+        var extra = '';
+        if (state.floor === 1) {
+            extra = '<button type="button" class="mcard" data-act="select" data-id="tm" aria-pressed="' + (state.selected === 'tm') + '">' +
+                '<span class="mfig">' + avatar(LEAD.look) + '</span><span class="mtxt"><span class="mname">مدير الفريق</span>' +
+                '<span class="mstate">دور تنسيقي (واجهة)</span><span class="mtask">مكتب مسمّى، لا يشغله أحد اليوم</span></span></button>' +
+                '<div class="mcard" style="cursor:default;border-style:dashed"><span class="mtxt"><span class="mname">مكتب شاغر</span>' +
+                '<span class="mtask">بلا موظف — لم يُشغَل بعد</span></span></div>';
+        }
+        return '<div class="mcards only-narrow">' + list.map(function (s) {
+            var p = plateFor(s);
+            return '<button type="button" class="mcard" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
+                '<span class="mfig">' + avatar(s.look) + '</span><span class="mtxt">' +
+                '<span class="mname">' + esc(s.short) + '</span>' +
+                '<span class="mstate">' + esc(p.label) + '</span>' +
+                '<span class="mtask">' + esc(p.task || 'بلا تكليف مسجّل') + '</span></span></button>';
+        }).join('') + extra + '</div>';
+    }
 
-        var notes = '';
-        if (state.floor === 3) notes = '<p class="muted">مكتب المدير العام: منه تُصدر التكليفات وتُعتمد النتائج. <a href="#/board">افتح لوحة المدير</a>.</p>';
-        if (state.floor === 0) notes = '<p class="muted">الطابق الأرضي: البهو وقاعة الاجتماعات والأرشيف وغرفة المراجعة والاعتماد.</p>';
+    function homeHTML() {
+        var cards = tilesFor(state.floor).filter(function (t) { return t.kind === 'staff'; }).map(function (t) {
+            var s = t.staff, p = plateFor(s);
+            return '<button type="button" class="card-btn" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
+                '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task.slice(0, 44)) : '') + '</span>' + tag(s.state) + '</button>';
+        }).join('');
 
         return '<div class="callout"><strong>الموظفون شخصيات تنظيمية، لا وكلاء</strong>' +
             '<p>كل تغيير في حالة التكليف يسجّله المدير بيده هنا، والمقر لا ينفذ أي عمل في المنصة. ما يظهر في السجل هو ما حدث فقط.</p></div>' +
@@ -247,12 +428,13 @@
             '<div class="zoom"><button type="button" data-act="zoom" data-z="1" aria-label="تكبير">+</button>' +
             '<button type="button" data-act="zoom" data-z="-1" aria-label="تصغير">−</button></div>' +
             '<p class="floorlabel">' + esc(floorLabel()) + '</p>' +
-            '<p class="hint">اسحب لتدوير المقر، واضغط على أي شخصية لتفتح بطاقتها.</p></div>' +
-            '<p class="muted only-narrow">على الهاتف يظهر المقر في نسخته الثنائية الأبعاد: اختر الطابق ثم الموظف.</p>' +
+            '<p class="hint">اسحب لتدوير المقر، واضغط على أي شخصية لتفتح بطاقتها. الاسم والحالة والمهمة قراءة حقيقية من التكليفات المسجلة، وحركة التنقل بين المكاتب توضيحية.</p></div>' +
+            mobileCards() +
+            '<p class="muted only-narrow">نسخة الهاتف: اختر الطابق ثم الموظف لعرض بطاقته.</p>' +
 
-            '<div class="grid2">' + cards + notes + '</div>' +
+            '<div class="grid2">' + cards + '</div>' +
 
-            (state.selected ? personHTML(staffById(state.selected)) : '') +
+            (state.selected === 'vac' ? vacantHTML() : (state.selected ? personHTML(entity(state.selected)) : '')) +
 
             '<h2 class="group">الوحدات</h2>' +
             '<dl class="kv rows">' + MODULES.map(function (m) {
@@ -261,30 +443,62 @@
             '<p class="muted">حالة الوحدات قراءة من شيفرة المنصة وموقعها المنشور، لا اختبار حي لكل شاشة.</p>';
     }
 
+    function vacantHTML() {
+        return '<h2 class="group">مكتب شاغر</h2><div class="panel">' +
+            '<p><strong>مكتب بلا موظف.</strong> معروض في المقر ليُرى الفرق بين مكتب عامل ومكتب فارغ. لم يُسند إليه أي عمل، ولا يظهر في التكليفات.</p>' +
+            '<p class="muted">يُشغَل عند توسيع الطاقم بموظف جديد (المرحلة التالية).</p>' +
+            '<div class="row-btns"><button type="button" class="btn secondary" data-act="close">إغلاق</button></div></div>';
+    }
+
     function personHTML(s) {
         if (!s) return '';
-        var floorName = s.floor === 1 ? 'الطابق الأول' : 'الطابق الثاني';
-        return '<h2 class="group">بطاقة الموظف</h2><div class="person">' +
-            '<div class="person-head"><span class="badge">' + s.n + '</span><h3>' + esc(s.title) + '</h3>' + tag(s.state) +
-            '<button type="button" class="close" data-act="close" aria-label="إغلاق البطاقة">×</button></div>' +
+        var isStaff = !!staffById(s.id);
+        var p = isStaff ? plateFor(s) : null;
+        var floorName = s.floor === 1 ? 'الطابق الأول' : s.floor === 2 ? 'الطابق الثاني' : 'الطابق الثالث';
+        var head =
+            '<div class="person-head"><span class="badge">' + (s.n || '★') + '</span>' +
+            '<span class="pfig">' + avatar(s.look) + '</span>' +
+            '<h3>' + esc(s.title) + '</h3>' + tag(s.state) +
+            '<button type="button" class="close" data-act="close" aria-label="إغلاق البطاقة">×</button></div>';
+
+        var statusLine = isStaff
+            ? (p.task ? '<div><dt>الحالة الآن</dt><dd>' + esc(p.label) + ' — ' + esc(p.task) + '</dd></div>'
+                      : '<div><dt>الحالة الآن</dt><dd>' + esc(p.label) + ' — بلا تكليف مسجّل</dd></div>')
+            : '';
+
+        var form = isStaff
+            ? '<h3 class="sub">كلفه بمهمة</h3><div class="form">' +
+              '<label class="field"><span>عنوان التكليف</span><input type="text" data-draft="title" value="' + esc(state.draft.title) + '" placeholder="مثال: مراجعة أسماء لوائح القسم الثاني"></label>' +
+              '<label class="field"><span>المطلوب</span><textarea rows="3" data-draft="brief" placeholder="ما المطلوب بالضبط؟">' + esc(state.draft.brief) + '</textarea></label>' +
+              '<label class="field"><span>المخرجات</span><textarea rows="2" data-draft="outputs" placeholder="ما الذي يجب أن يصل؟">' + esc(state.draft.outputs) + '</textarea></label>' +
+              '<div class="inline">' +
+              '<label class="field"><span>الموعد النهائي</span><input type="date" data-draft="due" value="' + esc(state.draft.due) + '"></label>' +
+              '<label class="field"><span>الأولوية</span><select data-draft="priority">' +
+              ['عادي', 'مهم', 'عاجل'].map(function (x) { return '<option' + (state.draft.priority === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') +
+              '</select></label></div>' +
+              '<div class="row-btns"><button type="button" class="btn" data-act="assign" data-staff="' + s.id + '">أسند التكليف</button></div>' +
+              (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '<p class="muted">التكليف يُسجّل في هذا المتصفح ويظهر في صفحة التكليفات.</p>') +
+              '</div>'
+            : '<div class="callout" style="margin-top:12px"><strong>بطاقة دور، لا موظف من العشرة</strong><p>هذا الدور لا يستقبل تكليفات في هذه النسخة: التكليفات تُسند إلى الموظفين العشرة من لوحة التكليفات أو من بطاقاتهم.</p></div>';
+
+        return '<h2 class="group">بطاقة الموظف</h2><div class="person">' + head +
             '<dl class="kv">' +
-            '<div><dt>المكتب</dt><dd>' + esc(floorName + '، ' + s.office) + '</dd></div>' +
+            '<div><dt>المكتب</dt><dd>' + esc(floorName + '، ' + s.office.replace(/^الطابق \S+، /, '')) + '</dd></div>' +
+            statusLine +
             '<div><dt>الوحدة التي يديرها</dt><dd>' + esc(s.unit) + '</dd></div>' +
             '<div><dt>الصلاحيات</dt><dd>' + esc(s.powers) + '</dd></div>' +
             '</dl>' +
             '<ul class="tasks">' + s.tasks.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
-            '<h3 class="sub">كلفه بمهمة</h3>' +
-            '<div class="form">' +
-            '<label class="field"><span>عنوان التكليف</span><input type="text" data-draft="title" value="' + esc(state.draft.title) + '" placeholder="مثال: مراجعة أسماء لوائح القسم الثاني"></label>' +
-            '<label class="field"><span>المطلوب</span><textarea rows="3" data-draft="brief" placeholder="ما المطلوب بالضبط؟">' + esc(state.draft.brief) + '</textarea></label>' +
-            '<label class="field"><span>المخرجات</span><textarea rows="2" data-draft="outputs" placeholder="ما الذي يجب أن يصل؟">' + esc(state.draft.outputs) + '</textarea></label>' +
-            '<label class="field"><span>الموعد النهائي</span><input type="date" data-draft="due" value="' + esc(state.draft.due) + '"></label>' +
-            '<label class="field"><span>الأولوية</span><select data-draft="priority">' +
-            ['عادي', 'مهم', 'عاجل'].map(function (p) { return '<option' + (state.draft.priority === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') +
-            '</select></label>' +
-            '<div class="row-btns"><button type="button" class="btn" data-act="assign" data-staff="' + s.id + '">أسند التكليف</button></div>' +
-            (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '<p class="muted">التكليف يُسجّل في هذا المتصفح ويظهر في صفحة التكليفات.</p>') +
-            '</div></div>';
+            form + '</div>';
+    }
+
+    /* --------------------------------------------------- صفحات التكليف */
+
+    function staffOptions(selected, includeEmpty) {
+        var out = includeEmpty ? '<option value="">— اختر موظفاً —</option>' : '';
+        return out + STAFF.map(function (s) {
+            return '<option value="' + s.id + '"' + (selected === s.id ? ' selected' : '') + '>' + esc(s.short + ' — ' + s.office) + '</option>';
+        }).join('');
     }
 
     function taskHTML(a) {
@@ -308,6 +522,7 @@
                     return '<li>' + esc(h.label) + ' <span>' + esc(fmt(h.at.slice(0, 10))) + '</span></li>';
                 }).join('') + '</ol>' +
                 stepHTML(a) +
+                transferHTML(a) +
                 '</div>';
         }
         return '<div class="task' + (isOpen ? ' open' : '') + '">' +
@@ -345,6 +560,55 @@
         return out;
     }
 
+    function transferHTML(a) {
+        if (a.status === 'approved' || a.status === 'cancelled') return '';
+        return '<div class="form" style="border-top:1px dashed var(--hair);padding-top:12px;margin-top:14px">' +
+            '<label class="field"><span>نقل التكليف إلى موظف آخر</span>' +
+            '<select data-transfer="' + a.id + '"><option value="">— اختر الموظف المستقبل —</option>' +
+            STAFF.filter(function (s) { return s.id !== a.staffId; }).map(function (s) {
+                return '<option value="' + s.id + '">' + esc(s.short + ' — ' + s.office) + '</option>';
+            }).join('') + '</select></label>' +
+            '<div class="row-btns"><button type="button" class="btn secondary" data-act="transfer" data-id="' + a.id + '">انقل التكليف</button></div>' +
+            '</div>';
+    }
+
+    function newTaskHTML() {
+        var nt = state.newTask;
+        return '<div class="panel"><h3>تكليف مباشر</h3>' +
+            '<p class="muted">أسند من هنا مباشرة إلى أي موظف من العشرة، بلا حاجة للدخول إلى مكتبه.</p>' +
+            '<div class="form">' +
+            '<label class="field"><span>الموظف</span><select data-ndraft="staffId">' + staffOptions(nt.staffId, true) + '</select></label>' +
+            '<label class="field"><span>عنوان التكليف</span><input type="text" data-ndraft="title" value="' + esc(nt.title) + '" placeholder="مثال: تجهيز تقرير نتائج الدورة الأولى"></label>' +
+            '<label class="field"><span>المطلوب</span><textarea rows="2" data-ndraft="brief" placeholder="ما المطلوب بالضبط؟">' + esc(nt.brief) + '</textarea></label>' +
+            '<label class="field"><span>المخرجات</span><textarea rows="2" data-ndraft="outputs" placeholder="ما الذي يجب أن يصل؟">' + esc(nt.outputs) + '</textarea></label>' +
+            '<div class="inline">' +
+            '<label class="field"><span>الموعد النهائي</span><input type="date" data-ndraft="due" value="' + esc(nt.due) + '"></label>' +
+            '<label class="field"><span>الأولوية</span><select data-ndraft="priority">' +
+            ['عادي', 'مهم', 'عاجل'].map(function (x) { return '<option' + (nt.priority === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') +
+            '</select></label></div>' +
+            '<div class="row-btns"><button type="button" class="btn" data-act="assign-direct">أسند مباشرة</button></div>' +
+            (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '') +
+            (state.msg ? '<p class="okmsg">' + esc(state.msg) + '</p>' : '') +
+            '</div></div>';
+    }
+
+    function swapHTML() {
+        var open = assignments.filter(function (a) { return a.status !== 'approved' && a.status !== 'cancelled'; });
+        if (open.length < 2) return '';
+        var opts = open.map(function (a) {
+            var s = staffById(a.staffId);
+            return '<option value="' + a.id + '">' + esc((s ? s.short + ': ' : '') + a.title.slice(0, 52)) + '</option>';
+        }).join('');
+        return '<div class="panel"><h3>تبادل مهمتين بين موظفين</h3>' +
+            '<p class="muted">يُبدَّل صاحب المهمتين، ويُسجَّل التبادل في تاريخ كل مهمة وفي سجل النشاط.</p>' +
+            '<div class="inline">' +
+            '<label class="field"><span>المهمة الأولى</span><select data-swap="a">' + opts + '</select></label>' +
+            '<label class="field"><span>المهمة الثانية</span><select data-swap="b">' + opts + '</select></label>' +
+            '</div>' +
+            '<div class="row-btns"><button type="button" class="btn secondary" data-act="swap">بادل بين المهمتين</button></div>' +
+            '</div>';
+    }
+
     function counts() {
         var c = { open: 0, late: 0, wait: 0, done: 0 };
         assignments.forEach(function (a) {
@@ -369,10 +633,12 @@
         var demoLeft = assignments.some(function (a) { return a.demo; });
 
         return '<h2 class="group">التكليفات</h2>' +
+            newTaskHTML() +
             '<div class="filters" role="tablist" aria-label="تصفية التكليفات">' + filters.map(function (f) {
                 return '<button type="button" role="tab" class="filter" aria-selected="' + (state.filter === f[0]) + '" data-act="filter" data-f="' + f[0] + '">' + f[1] + '</button>';
             }).join('') + '</div>' +
-            (shown.length ? shown.map(taskHTML).join('') : '<div class="callout"><strong>لا شيء هنا</strong><p>لا يوجد تكليف في هذا التصنيف. أنشئ واحداً من بطاقة موظف في المقر.</p></div>') +
+            (shown.length ? shown.map(taskHTML).join('') : '<div class="callout"><strong>لا شيء هنا</strong><p>لا يوجد تكليف في هذا التصنيف. أنشئ واحداً من الأعلى أو من بطاقة موظف.</p></div>') +
+            swapHTML() +
             '<div class="form"><div class="row-btns"><button type="button" class="btn ghost" data-act="clear-demo"' + (demoLeft ? '' : ' disabled') + '>احذف البيانات التجريبية</button></div>' +
             '<p class="muted">' + (storageOK ? 'التكليفات محفوظة في هذا المتصفح. الربط بقاعدة بيانات مشتركة هو المرحلة التالية.' : 'تعذّر الحفظ في هذا المتصفح: التغييرات تبقى حتى إغلاق الصفحة فقط.') + '</p></div>';
     }
@@ -381,6 +647,11 @@
         var c = counts();
         var wait = assignments.filter(function (a) { return a.status === 'submitted'; });
         var late = assignments.filter(isOverdue);
+
+        var who = STAFF.map(function (s) {
+            var p = plateFor(s);
+            return '<div><dt>' + esc(s.short) + '</dt><dd>' + esc(p.label + (p.task ? ': ' + p.task : '')) + '</dd></div>';
+        }).join('');
 
         return '<h2 class="group">لوحة المدير العام</h2>' +
             '<div class="stats">' +
@@ -398,6 +669,9 @@
                 return '<div><dt>' + esc(a.title) + '</dt><dd>' + esc((staffById(a.staffId) || {}).short || '') + ' · ' + esc(fmt(a.due)) + ' — متأخر</dd></div>';
             }).join('') + '</dl>' : '<p>لا تكليف متأخر.</p>') +
 
+            '<h3 class="sub">من يعمل على ماذا</h3>' +
+            '<dl class="kv rows">' + who + '</dl>' +
+
             '<h3 class="sub">حالة كل وحدة</h3>' +
             '<dl class="kv rows">' + MODULES.map(function (m) {
                 return '<div><dt>' + esc(m.name) + '</dt><dd>' + tag(m.state) + '</dd></div>';
@@ -412,11 +686,13 @@
 
     function logHTML() {
         return '<h2 class="group">سجل النشاط</h2>' +
-            '<p class="muted">كل تغيير حالة يسجّل هنا بالوقت. السجل لا يُحذف من الواجهة.</p>' +
+            '<p class="muted">كل تغيير حالة أو نقل أو تبادل يُسجَّل هنا بالوقت. السجل لا يُحذف من الواجهة.</p>' +
             (log.length ? '<ol class="history">' + log.map(function (e) {
                 return '<li>' + esc(e.text) + ' <span>' + esc(fmt(e.at.slice(0, 10))) + '</span></li>';
             }).join('') + '</ol>' : '<div class="callout"><strong>فارغ</strong><p>لم يُسجّل أي نشاط بعد. أنشئ تكليفاً أو حرّك حالة واحدة ليظهر هنا.</p></div>');
     }
+
+    /* ------------------------------------------------------------- العرض */
 
     function render() {
         var c = counts();
@@ -432,10 +708,10 @@
             '<div class="wrap">' +
             '<header class="head"><h1>مقر تَدَبُّر الافتراضي</h1>' +
             '<p class="fact">مفتوح: ' + c.open + ' · بانتظار قرارك: ' + c.wait + '</p>' +
-            '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير، وعشرة موظفين ببطاقاتهم ومكاتبهم، وتكليفات تُسجّل وتتحرك حالتها، ولوحة تعرض ما يجري فعلاً. البيانات محفوظة في هذا المتصفح حتى يُربط المقر بقاعدة بيانات مشتركة.</p></header>' +
+            '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p></header>' +
             '<nav class="tabs" aria-label="أقسام المقر">' + nav + '</nav>' +
             body +
-            '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
+            '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات والنقل والتبادل واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
             '</div>';
 
         var stage = document.getElementById('stage');
@@ -454,7 +730,7 @@
         stage.addEventListener('pointermove', function (e) {
             if (!dragging) return;
             var next = startYaw + (e.clientX - startX) * 0.35;
-            state.yaw = Math.max(-70, Math.min(70, Math.round(next)));
+            state.yaw = Math.max(-60, Math.min(60, Math.round(next)));
             var world = stage.querySelector('.world');
             if (world) world.style.setProperty('--yaw', state.yaw + 'deg');
         });
@@ -464,19 +740,28 @@
         stage.addEventListener('pointerleave', stop);
     }
 
+    function find(id) {
+        for (var i = 0; i < assignments.length; i++) if (assignments[i].id === id) return assignments[i];
+        return null;
+    }
+
     function act(name, el) {
         var id = el.getAttribute('data-id');
-        state.error = '';
+        if (name !== 'assign' && name !== 'assign-direct') { state.error = ''; }
+        if (name !== 'assign-direct') { state.msg = ''; }
 
         if (name === 'floor') { state.floor = parseInt(el.getAttribute('data-f'), 10); state.selected = null; render(); }
         else if (name === 'zoom') {
-            state.zoom = Math.max(0.7, Math.min(1.4, Math.round((state.zoom + (el.getAttribute('data-z') === '1' ? 0.1 : -0.1)) * 100) / 100));
+            state.zoom = Math.max(0.68, Math.min(1.3, Math.round((state.zoom + (el.getAttribute('data-z') === '1' ? 0.08 : -0.08)) * 100) / 100));
             var world = document.querySelector('.world');
             if (world) world.style.setProperty('--zoom', state.zoom); else render();
         }
         else if (name === 'select') { state.selected = id; state.open = null; render(); }
         else if (name === 'close') { state.selected = null; render(); }
-        else if (name === 'assign') { createAssignment(el.getAttribute('data-staff')); }
+        else if (name === 'assign') { createAssignment(el.getAttribute('data-staff'), state.draft, 'card'); }
+        else if (name === 'assign-direct') { createAssignment(state.newTask.staffId, state.newTask, 'direct'); }
+        else if (name === 'transfer') { transferTask(id); }
+        else if (name === 'swap') { swapTasks(); }
         else if (name === 'toggle') { state.open = state.open === id ? null : id; state.delivery = ''; state.review = ''; render(); }
         else if (name === 'advance') { advance(id); }
         else if (name === 'review') { decide(id, el.getAttribute('data-decision')); }
@@ -485,30 +770,70 @@
         else if (name === 'clear-demo') { clearDemo(); }
     }
 
-    function createAssignment(staffId) {
-        var title = state.draft.title.trim();
+    function createAssignment(staffId, draft, mode) {
+        var title = (draft.title || '').trim();
+        if (!staffId) { state.error = 'اختر الموظف أولاً.'; render(); return; }
         if (!title) { state.error = 'اكتب عنوان التكليف أولاً.'; render(); return; }
         var s = staffById(staffId);
         var a = {
             id: 'a-' + Date.now(),
             title: title,
-            brief: state.draft.brief.trim(),
-            outputs: state.draft.outputs.trim(),
-            due: state.draft.due || iso(7),
-            priority: state.draft.priority,
+            brief: (draft.brief || '').trim(),
+            outputs: (draft.outputs || '').trim(),
+            due: draft.due || iso(7),
+            priority: draft.priority || 'عادي',
             staffId: staffId,
             status: 'assigned',
-            history: [{ at: nowISO(), label: 'أُنشئ التكليف وأُسند إلى ' + (s ? s.title : 'موظف') }]
+            history: [{ at: nowISO(), label: 'أُنشئ التكليف وأُسند إلى ' + (s ? s.short : 'موظف') }]
         };
         assignments.unshift(a);
         record('تكليف جديد: ' + a.title + ' — أُسند إلى ' + (s ? s.short : 'موظف'));
-        state.draft = { title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
-        state.open = a.id;
+        if (mode === 'direct') {
+            state.newTask = { staffId: staffId, title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
+            state.msg = 'أُسند التكليف إلى ' + (s ? s.short : 'الموظف') + ' وسُجّل في القائمة.';
+        } else {
+            state.draft = { title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
+            state.open = a.id;
+        }
+        state.error = '';
+        persist(); render();
+    }
+
+    function transferTask(id) {
+        var a = find(id);
+        if (!a) return;
+        var sel = document.querySelector('[data-transfer="' + id + '"]');
+        var to = sel ? sel.value : '';
+        if (!to) { state.error = 'اختر الموظف المستقبل أولاً.'; render(); return; }
+        var from = staffById(a.staffId), dest = staffById(to);
+        if (!dest) { state.error = 'الموظف المستقبل غير معروف.'; render(); return; }
+        a.staffId = dest.id;
+        a.history.push({ at: nowISO(), label: 'نُقل التكليف من ' + (from ? from.short : '—') + ' إلى ' + dest.short });
+        record(a.title + ': نُقل من ' + (from ? from.short : '—') + ' إلى ' + dest.short);
+        state.msg = 'نُقل التكليف إلى ' + dest.short + ' وسُجّل في تاريخه.';
+        persist(); render();
+    }
+
+    function swapTasks() {
+        var sa = document.querySelector('[data-swap="a"]');
+        var sb = document.querySelector('[data-swap="b"]');
+        var ida = sa ? sa.value : '', idb = sb ? sb.value : '';
+        if (!ida || !idb) { state.error = 'اختر المهمتين أولاً.'; render(); return; }
+        if (ida === idb) { state.error = 'اختر مهمتين مختلفتين.'; render(); return; }
+        var A = find(ida), B = find(idb);
+        if (!A || !B) return;
+        if (A.staffId === B.staffId) { state.error = 'المهمتان عند الموظف نفسه، فلا شيء يُبادل.'; render(); return; }
+        var sA = staffById(A.staffId), sB = staffById(B.staffId);
+        A.staffId = sB.id; B.staffId = sA.id;
+        A.history.push({ at: nowISO(), label: 'تبادل: نُقل إلى ' + sB.short + ' مقابل «' + B.title + '»' });
+        B.history.push({ at: nowISO(), label: 'تبادل: نُقل إلى ' + sA.short + ' مقابل «' + A.title + '»' });
+        record('تبادل مهمتين: «' + A.title + '» إلى ' + sB.short + '، و«' + B.title + '» إلى ' + sA.short);
+        state.msg = 'تم التبادل وسُجّل في تاريخ المهمتين.';
         persist(); render();
     }
 
     function advance(id) {
-        var a = assignments.filter(function (x) { return x.id === id; })[0];
+        var a = find(id);
         if (!a) return;
         var step = nextStep(a);
         if (!step) return;
@@ -527,7 +852,7 @@
     }
 
     function decide(id, decision) {
-        var a = assignments.filter(function (x) { return x.id === id; })[0];
+        var a = find(id);
         if (!a) return;
         var note = state.review.trim();
         if (!note) { render(); return; }
@@ -540,7 +865,7 @@
     }
 
     function cancel(id) {
-        var a = assignments.filter(function (x) { return x.id === id; })[0];
+        var a = find(id);
         if (!a) return;
         a.status = 'cancelled';
         a.history.push({ at: nowISO(), label: 'أُلغي التكليف' });
@@ -554,6 +879,32 @@
         persist(); render();
     }
 
+    /* ------------------------------------------- حركة تنقل توضيحية فقط */
+
+    var motionTimer = null, motionTick = 0;
+
+    function stepMotion() {
+        if (document.hidden) return;
+        motionTick++;
+        var awayIds = Object.keys(state.away);
+        if (awayIds.length && (awayIds.length >= 2 || motionTick % 3 === 0)) {
+            delete state.away[awayIds[0]];
+        } else {
+            var free = STAFF.filter(function (s) { return !state.away[s.id] && !activeOf(s.id) && !waitingOf(s.id); });
+            if (free.length) state.away[free[Math.floor(Math.random() * free.length)].id] = true;
+        }
+        if (state.view !== 'home') return;
+        var ae = document.activeElement;
+        if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+        render();
+    }
+
+    function startMotion() {
+        if (motionTimer) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        motionTimer = setInterval(stepMotion, 9000);
+    }
+
     /* ------------------------------------------------------------- التشغيل */
 
     function route() {
@@ -562,6 +913,8 @@
         else if (h.indexOf('/board') === 0) state.view = 'board';
         else if (h.indexOf('/log') === 0) state.view = 'log';
         else state.view = 'home';
+        state.error = '';
+        state.msg = '';
         render();
         window.scrollTo(0, 0);
     }
@@ -576,8 +929,10 @@
 
     document.addEventListener('input', function (e) {
         var el = e.target;
-        var draft = el.getAttribute('data-draft');
-        if (draft) { state.draft[draft] = el.value; return; }
+        var d1 = el.getAttribute('data-draft');
+        if (d1) { state.draft[d1] = el.value; return; }
+        var d2 = el.getAttribute('data-ndraft');
+        if (d2) { state.newTask[d2] = el.value; return; }
         var note = el.getAttribute('data-note');
         if (note === 'delivery') state.delivery = el.value;
         if (note === 'review') state.review = el.value;
@@ -585,10 +940,17 @@
 
     document.addEventListener('change', function (e) {
         var el = e.target;
-        var draft = el.getAttribute('data-draft');
-        if (draft) state.draft[draft] = el.value;
+        var d1 = el.getAttribute('data-draft');
+        if (d1) { state.draft[d1] = el.value; return; }
+        var d2 = el.getAttribute('data-ndraft');
+        if (d2) { state.newTask[d2] = el.value; }
     });
 
     window.addEventListener('hashchange', route);
+    try {
+        var mf = /[?&]f=([0-3])/.exec(location.search);
+        if (mf) state.floor = parseInt(mf[1], 10);
+    } catch (e) {}
     route();
+    startMotion();
 })();
