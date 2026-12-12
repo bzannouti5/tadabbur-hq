@@ -34,6 +34,16 @@
         });
     }
 
+    async function hqFetch(url,init) {
+        var session=window.HQ;
+        if(!authed()||!session||!session.getToken)throw Error('login_required');
+        var token=await session.getToken();
+        if(!authed()||!window.HQ||window.HQ.sessionId!==session.sessionId||!token)throw Error('login_required');
+        init=Object.assign({},init||{});init.headers=new Headers(init.headers);
+        init.headers.set('Authorization','Bearer '+token);
+        return fetch(url,init);
+    }
+
     function stamp() { return new Date().toISOString(); }
 
     /* البوابة: ما كيترسم حتى شي حاجة حتى يكون المدير داخل (app.js كيزيد hq-authed). */
@@ -68,67 +78,37 @@
 
     /* ------------------------------------------- دورة التكليف: الوكيل كيخدم بوحدو */
 
-    function tick() {
-        if (!authed()) return;
-        var HQ = window.HQ;
-        if (!HQ || busy) return;
-        var list = HQ.assignments || [];
-        var a = null;
-        for (var i = 0; i < list.length; i++) {
-            var x = list[i];
-            if (x.status !== 'assigned') continue;
-            if (x.ai && (x.ai.state === 'running' || x.ai.state === 'done' || x.ai.state === 'error')) continue;
-            a = x;
-            break;
+    async function tick() {
+        if (!authed()||!window.HQ||busy) return;
+        var HQ=window.HQ;
+        var a=(HQ.assignments||[]).find(function(x){return !x.demo&&((x.ai&&x.ai.state==='running'&&x.status==='in_progress')||(x.status==='assigned'&&(!x.ai||x.ai.state==='retry')));});
+        if(!a)return;
+        var recover=a.ai&&a.ai.state==='running', owner=HQ.sessionId, chosen=a.staffId, attempt=crypto.randomUUID();
+        var same=function(){return authed()&&window.HQ&&window.HQ.sessionId===owner&&a.ai&&a.ai.attempt===attempt&&a.status==='in_progress'&&a.staffId===chosen;};
+        busy=true;a.ai={state:'running',attempt:attempt,at:stamp()};a.status='in_progress';HQ.persist();
+        chip('الوكيل يشتغل على: '+a.title,'busy');
+        if(!document.activeElement.matches('input,textarea,select'))HQ.render();
+        try {
+            var r;
+            if(recover){
+                r=await hqFetch(API+'/assignment?id='+encodeURIComponent(a.id),{signal:AbortSignal.timeout(15000)});
+                if(r.status===404)throw Error('interrupted');
+            } else {
+                r=await hqFetch(API+'/task',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(60000),body:JSON.stringify({agent:chosen,title:a.title,brief:a.brief||'',outputs:a.outputs||'',assignmentId:a.id})});
+            }
+            var data=await r.json();if(!r.ok||!data.ok||!data.task)throw Error(r.status===401?'login_required':'delivery_failed');
+            if(!same())return;
+            var t=tidy(data.task);a.status='submitted';a.delivery={note:t.delivery,at:t.at,body:t.body,notes:t.notes||[]};
+            a.ai={state:'done',id:t.id};a.history.push({at:t.at,label:'تسليم الوكيل: '+t.delivery});
+            HQ.record(a.title+': سلّم الوكيل النتيجة');chip('وصل تسليم جديد من الوكيل','ok');
+        }catch(e){
+            if(!same())return;
+            a.status='assigned';a.ai={state:'error'};
+            HQ.record(a.title+': التنفيذ ما تأكّدش');chip('التنفيذ ما تأكّدش. افتح التكليف وعاود المحاولة.','bad');
+        }finally{
+            busy=false;
+            if(authed()&&window.HQ&&window.HQ.sessionId===owner){HQ.persist();if(!document.activeElement.matches('input,textarea,select'))HQ.render();}
         }
-        if (!a) return;
-
-        busy = true;
-        a.ai = { state: 'running', at: stamp() };
-        a.status = 'in_progress';
-        a.history.push({ at: stamp(), label: 'الوكيل بدأ التنفيذ' });
-        HQ.record(a.title + ': الوكيل بدأ التنفيذ');
-        HQ.persist();
-        HQ.render();
-        chip('الوكيل يشتغل على: ' + a.title, 'busy');
-
-        fetch(API + '/task', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-                agent: a.staffId,
-                title: a.title,
-                brief: a.brief || '',
-                outputs: a.outputs || '',
-                priority: a.priority || '',
-                due: a.due || '',
-                assignmentId: a.id
-            })
-        }).then(function (r) {
-            return r.json();
-        }).then(function (data) {
-            if (!data || !data.ok) throw new Error((data && data.error) || 'تعذّر الاتصال بالـbackend');
-            var t = tidy(data.task);
-            a.status = 'submitted';
-            a.delivery = { note: t.delivery, at: t.at, body: t.body, notes: t.notes || [] };
-            a.ai = { state: 'done', id: t.id, model: t.model };
-            a.history.push({ at: t.at, label: 'تسليم الوكيل: ' + t.delivery });
-            HQ.record(a.title + ': سلّم الوكيل النتيجة');
-            chip('وصل تسليم جديد من الوكيل', 'ok');
-        }).catch(function (err) {
-            a.status = 'assigned';
-            a.ai = { state: 'error', error: String((err && err.message) || err) };
-            HQ.record(a.title + ': تعذّر تنفيذ الوكيل — ' + a.ai.error);
-            chip('تعذّر تنفيذ الوكيل — أعد المحاولة', 'bad');
-        }).then(function () {
-            busy = false;
-            HQ.persist();
-            HQ.render();
-            setTimeout(function () {
-                var el = document.getElementById('hq-ai-chip');
-                if (el) el.style.opacity = '.35';
-            }, 6000);
-        });
     }
 
     /* ------------------------------------------------ اقتراحات وكيل التوظيف */
@@ -167,7 +147,7 @@
             var b = e.target.closest('[data-hq-decide]');
             if (!b) return;
             b.disabled = true;
-            fetch(API + '/decision', {
+            hqFetch(API + '/decision', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ id: b.getAttribute('data-id'), decision: b.getAttribute('data-hq-decide') })
@@ -181,7 +161,7 @@
     }
 
     function loadProposals() {
-        fetch(API + '/proposals').then(function (r) { return r.json(); }).then(function (d) {
+        hqFetch(API + '/proposals').then(function (r) { return r.json(); }).then(function (d) {
             if (!d || !d.ok || !d.latest) return;
             var dec = d.decisions || {};
             var pending = (d.latest.items || []).filter(function (it) { return !dec[it.id]; });
@@ -308,7 +288,7 @@
                 micPending = true;
                 b.disabled = true;
                 chip('كنحوّل التسجيل لنص…', 'busy');
-                fetch(API + '/transcribe?lang=ar', { method:'POST', headers:{ 'content-type':blob.type }, body:blob })
+                hqFetch(API + '/transcribe?lang=ar', { method:'POST', headers:{ 'content-type':blob.type }, body:blob })
                     .then(function (r) { return r.json(); }).then(function (d) {
                         if (!authed() || run !== micRun) return;
                         var txt = d && d.ok && typeof d.text === 'string' ? d.text.trim() : '';
@@ -627,7 +607,7 @@
             try {
                 var request=new AbortController(); currentRequest=request;
                 timeout=setTimeout(function () { request.abort(); },60000);
-                var rx=await fetch(API+'/transcribe?lang=ar&mode=darija',{method:'POST',body:blob,signal:request.signal});
+                var rx=await hqFetch(API+'/transcribe?lang=ar&mode=darija',{method:'POST',body:blob,signal:request.signal});
                 var tr=await rx.json();
                 if (ended) return;
                 if (!rx.ok||!tr.ok) throw Error('asr');
@@ -663,7 +643,7 @@
             try {
                 var before=recent.length ? '\nسياق المداخلات والردود السابقة (للمرجع فقط):\n'+recent.join('\n').slice(-1150) : '';
                 var sending=setTimeout(function(){if(!ended&&phase==='thinking')status('الوكلاء كيفكّرو…');},700);
-                var r=await fetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
+                var r=await hqFetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
                     agentIds:staff.map(function(x){return x.id;}), title:'اجتماع مباشر · المداخلة '+(++captured),
                     brief:'جاوب المداخلة الحالية من تخصصك بواحد أو جوج جمل قصيرة بالدارجة المغربية أو العربية الواضحة، بلا لوائح.\nالمداخلة الحالية: '+text+before
                 })});
@@ -771,7 +751,7 @@
             if (!ids.length) { chip('ختار وكيل واحد على الأقل', 'bad'); return; }
             e.target.disabled = true;
             chip('الاجتماع جاري: ' + ids.length + ' وكلاء…', 'busy');
-            fetch(API + '/meeting', {
+            hqFetch(API + '/meeting', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ agentIds: ids, title: title, brief: brief })
@@ -826,6 +806,47 @@
 
     var uiOn = false;
 
+    function openChat() {
+        if (!authed() || document.getElementById('hq-agent-chat') || liveMeeting) return;
+        var staff=window.HQ.staff;
+        var box=document.createElement('dialog'); box.id='hq-agent-chat'; box.dir='rtl';
+        box.style.cssText='width:min(92vw,540px);max-height:85dvh;padding:16px;border:1px solid #a7c8b4;border-radius:16px;color:#193b2b;background:#fff;font:14px/1.65 Cairo,system-ui;box-sizing:border-box';
+        box.innerHTML='<header style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:19px">حوار مع وكيل</strong><button type="button" class="btn secondary" data-close-chat>سدّ</button></header><label class="field"><span>اختار الوكيل</span><select aria-label="الوكيل"></select></label><div role="log" aria-label="الحوار" style="height:34dvh;overflow:auto;background:#f3f8f4;padding:9px;border-radius:10px"></div><form><label class="field"><span>مداخلتك</span><textarea required rows="2" maxlength="1600" placeholder="ناقش فكرة أو تابع الطلب السابق"></textarea></label><button class="btn" type="submit">صيفط للوكيل</button><p role="status" style="margin:5px 0 0"></p></form>';
+        var sel=box.querySelector('select'), log=box.querySelector('[role=log]'), msg=box.querySelector('textarea'), status=box.querySelector('[role=status]'), send=box.querySelector('[type=submit]');
+        staff.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.title;sel.appendChild(o);});
+        var summary=staff.find(function(s){return s.id==='s4';}); if(summary)sel.value=summary.id;
+        var epoch=0, drafts=Object.create(null);
+        function paint(thread) {
+            log.replaceChildren();
+            if(!thread.length){log.textContent='هاد الحوار مازال ما بداش.';return;}
+            thread.forEach(function(t){var el=document.createElement('div'), title=document.createElement('strong'),txt=document.createElement('div');
+                el.style.cssText='background:#fff;border-radius:9px;margin:0 0 7px;padding:7px 10px;overflow-wrap:anywhere;white-space:pre-wrap';
+                title.textContent=t.role==='user'?'نتا':'الوكيل';txt.textContent=t.text;el.append(title,txt);log.appendChild(el);});
+            log.scrollTop=log.scrollHeight;
+        }
+        async function request(method,text) {
+            var k=++epoch, id=sel.value;send.disabled=sel.disabled=true;
+            status.textContent=method==='POST'?'الوكيل كيفكّر…':'كنحمّل الحوار…';
+            try {
+                var options=method==='POST'?{method:method,headers:{'content-type':'application/json'},body:JSON.stringify({agent:id,text:text}),signal:AbortSignal.timeout(55000)}:{};
+                var res=await hqFetch(API+'/chat?agent='+encodeURIComponent(id),options), data=await res.json();
+                if(!res.ok||!data.ok||!Array.isArray(data.thread))throw Error(res.status===401?'login_required':'chat');
+                if(k!==epoch||!box.isConnected||!authed())return;
+                paint(data.thread);status.textContent='الحوار محفوظ.';
+                if(method==='POST'){delete drafts[id];msg.value='';}
+            } catch(e){if(k===epoch)status.textContent=e.message==='login_required'?'جلسة الدخول سالات. خرج ودخل من جديد.':'ما قدرناش نكمّلو الحوار دابا. النص بقى فالخانة، عاود جرّب.';}
+            finally {if(k===epoch){send.disabled=sel.disabled=false;}}
+        }
+        msg.addEventListener('input',function(){drafts[sel.value]=msg.value;});
+        sel.addEventListener('change',function(){msg.value=drafts[sel.value]||'';paint([]);request('GET');});
+        box.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(!send.disabled&&msg.value.trim())request('POST',msg.value.trim());});
+        box.querySelector('[data-close-chat]').addEventListener('click',function(){box.close();});
+        box.addEventListener('close',function(){++epoch;box.remove();});
+        document.body.appendChild(box);box.showModal();request('GET');
+    }
+
+    document.addEventListener('click',function(e){if(e.target.closest('[data-hq-chat]'))openChat();});
+
     function mountUI() {
         if (uiOn || !authed()) return;
         uiOn = true;
@@ -847,7 +868,7 @@
         micPending = false;
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') TadabburNative.postMessage(JSON.stringify({ action: 'stop' }));
-        ['hq-live-room', 'hq-mic-help', 'hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
+        ['hq-agent-chat', 'hq-live-room', 'hq-mic-help', 'hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el && el.parentNode) el.parentNode.removeChild(el);
         });

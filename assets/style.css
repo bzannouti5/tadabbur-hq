@@ -443,3 +443,5 @@ table.meet tbody tr:last-child td { border-bottom: 0; }
    ما كتبانش حتى يتسجل حساب المدير. الملف نفسه ما تبدلش. */
 html:not(.hq-authed) #hq-recruit,
 html:not(.hq-authed) #hq-ai-chip { display: none !important; }
+
+nav.tabs [data-hq-chat] { flex:0 0 auto; padding:8px 12px; border:1px solid #b6dbc4; border-radius:10px 10px 0 0; background:#eaf6ee; color:#164b31; font:700 13px Cairo,system-ui; cursor:pointer; white-space:nowrap; }

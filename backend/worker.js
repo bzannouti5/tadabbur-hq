@@ -15,7 +15,7 @@ const M = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const H = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type,x-hq-key',
+    'Access-Control-Allow-Headers': 'content-type,authorization,x-hq-key',
     'Access-Control-Max-Age': '86400'
 };
 
@@ -323,6 +323,78 @@ async function transcribe(env, bytes, lang, darija) {
     return { ok:true, text, raw, corrected:text!==raw, model };
 }
 
+const PROJECT = 'tadabbur-platform';
+const DIRECTOR = 'brahimzannouti2025@gmail.com';
+const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let keyCache = { until:0, keys:new Map() };
+let keyLoading;
+function jwtBytes(text) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(text)) throw Error('bad JWT');
+    return Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/')), x=>x.charCodeAt(0));
+}
+async function googleKeys() {
+    if (Date.now()<keyCache.until) return keyCache.keys;
+    if (!keyLoading) keyLoading=(async()=>{
+        const res=await fetch(GOOGLE_KEYS);
+        if(!res.ok) throw Error('verification unavailable');
+        const payload=await res.json();
+        const keys=new Map();
+        await Promise.all(payload.keys.filter(k=>k.kty==='RSA' && k.alg==='RS256' && k.use==='sig').map(async k=>{
+            keys.set(k.kid,await crypto.subtle.importKey('jwk',k,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']));
+        }));
+        const n=Number((/max-age=(\d+)/.exec(res.headers.get('Cache-Control')||'')||[])[1]||60);
+        keyCache={keys,until:Date.now()+Math.min(n,3600)*1000};return keys;
+    })().finally(()=>{keyLoading=null;});
+    return keyLoading;
+}
+async function director(request) {
+    const bearer=request.headers.get('Authorization')||'';
+    if(!bearer.startsWith('Bearer ')||bearer.length>8192) return null;
+    const fields=bearer.slice(7).split('.');
+    if(fields.length!==3) return null;
+    let header,c,sig;
+    try {
+        const decoder=new TextDecoder();
+        header=JSON.parse(decoder.decode(jwtBytes(fields[0])));
+        c=JSON.parse(decoder.decode(jwtBytes(fields[1])));
+        sig=jwtBytes(fields[2]);
+    } catch { return null; }
+    const now=Math.floor(Date.now()/1000);
+    if(!header||!c||header.alg!=='RS256'||typeof header.kid!=='string'||header.kid.length>128
+      ||c.aud!==PROJECT||c.iss!=='https://securetoken.google.com/'+PROJECT||typeof c.sub!=='string'||!c.sub||c.sub.length>128
+      ||c.email_verified!==true||typeof c.email!=='string'||c.email.toLowerCase()!==DIRECTOR
+      ||!Number.isInteger(c.exp)||c.exp<=now||!Number.isInteger(c.iat)||c.iat>now+30
+      ||!Number.isInteger(c.auth_time)||c.auth_time>now+30) return null;
+    const key=(await googleKeys()).get(header.kid);
+    if(!key) return null;
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,sig,new TextEncoder().encode(fields[0]+'.'+fields[1])) ? c.sub : null;
+}
+const THREAD_TTL=10368000;
+async function chatRoute(r,e,uid,A) {
+    const u=new URL(r.url);
+    const b=r.method==='POST' ? await r.json().catch(()=>null) : null;
+    const id=b?.agent||u.searchParams.get('agent');
+    if(!/^s(?:10|[1-9])$/.test(id||'')||!Object.hasOwn(A,id))return J({ok:false,error:'unknown_agent'},400);
+    const k='chat:'+uid+':'+id;
+    const thread=JSON.parse(await e.HQ_KV.get(k)||'[]');
+    if(r.method==='GET')return J({ok:true,thread});
+    if(r.method!=='POST')return J({ok:false,error:'method'},405);
+    const text=typeof b?.text==='string'?b.text.trim():'';
+    if(!text||text.length>1600)return J({ok:false,error:'bad_message'},400);
+    const prev=thread.slice(-12).map(x=>({role:x.role,content:x.text}));
+    const g=A[id];
+    const identity=String(g.prompt||'').split('\n').filter(line=>/^تخصصك:|^هويتك:/.test(line)).join('\n');
+    const out=await e.AI.run(e.MODEL||M,{ messages:[
+        {role:'system',content:'أنت '+g.title+' في مقر تدبر. '+identity+' ناقش أفكار المدير في مجالك. أجب بلغة واضحة ومختصرة بالعربية أو الدارجة حسب الحوار. لا تدّعِ إنجاز عمل خارجي أو الوصول لبيانات لم تُعط لك. أجب بنص عادي فقط.'},
+        ...prev,{role:'user',content:text}],max_tokens:500,temperature:.35 });
+    const reply=(typeof out==='string'?out:typeof out?.response==='string'?out.response:'').trim().slice(0,4500);
+    if(!reply)return J({ok:false,error:'no_reply'},502);
+    const at=new Date().toISOString();
+    const next=thread.concat([{role:'user',text,at},{role:'assistant',text:reply,at}]).slice(-40);
+    await e.HQ_KV.put(k,JSON.stringify(next),{expirationTtl:THREAD_TTL});
+    return J({ok:true,thread:next});
+}
+
 export default {
     async scheduled(event, env, ctx) {
         ctx.waitUntil(recruit(env));
@@ -331,15 +403,39 @@ export default {
     async fetch(r, e) {
         if (r.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
         const u = new URL(r.url);
+        const publicRoute = r.method==='GET' && ['/', '/health', '/vapid-public'].includes(u.pathname);
+        let uid;
+        if (!publicRoute) {
+            try { uid=await director(r); }
+            catch { return J({ok:false,error:'auth_unavailable'},503); }
+            if (!uid) return J({ok:false,error:'login_required'},401);
+        }
         const A = await agents(e);
+        if(u.pathname==='/chat') {
+            try { return await chatRoute(r,e,uid,A); }
+            catch { return J({ok:false,error:'chat_unavailable'},503); }
+        }
+        if(u.pathname==='/subscribe'||u.pathname==='/push-test')return J({ok:false,error:'push_disabled'},410);
+        if (r.method==='GET' && u.pathname==='/assignment') {
+            const id=u.searchParams.get('id')||'';
+            if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))return J({ok:false,error:'bad_id'},400);
+            const record=await e.HQ_KV.get('delivery:'+uid+':'+id);
+            return record ? J({ok:true,task:JSON.parse(record)}) : J({ok:false,error:'not_found'},404);
+        }
 
         if (u.pathname === '/health' || u.pathname === '/') {
             return J({ ok: true, service: 'tadabbur-hq-api', model: e.MODEL || M, storage: 'kv', agents: Object.keys(A) });
         }
 
         if (r.method === 'POST' && u.pathname === '/task') {
-            const b = await r.json();
-            const g = A[b.agent];
+            const b = await r.json().catch(()=>null);
+            if(!b||typeof b.title!=='string'||!b.title.trim()||b.title.length>250
+                ||typeof b.brief!=='string'||b.brief.length>6000||typeof b.outputs!=='string'||b.outputs.length>1000
+                ||!/^[A-Za-z0-9_-]{1,80}$/.test(b.assignmentId||'')) return J({ok:false,error:'bad_assignment'},400);
+            const storageKey='delivery:'+uid+':'+b.assignmentId;
+            const prior=await e.HQ_KV.get(storageKey);
+            if(prior)return J({ok:true,task:JSON.parse(prior)});
+            const g = Object.hasOwn(A,b.agent) && A[b.agent];
             if (!g) return J({ ok: false, error: 'unknown_agent', agents: Object.keys(A) }, 400);
             const msg = [
                 'التكليف: ' + b.title,
@@ -354,12 +450,13 @@ export default {
             try { out = await runAgent(e, b.agent, g, msg); }
             catch (x) { return J({ ok: false, error: 'ai_failed', message: '' + x }, 502); }
 
+            if(!out.raw) return J({ok:false,error:'empty_delivery'},502);
             const q = sections(out.raw);
             const body = (q && q.body) || out.raw;
             const delivery = (q && q.delivery) || out.raw.split('\n')[0].replace(/^#+\s*/, '').slice(0, 200);
 
             const rec = {
-                id: 't-' + Date.now().toString(36),
+                id: 't-' + crypto.randomUUID(),
                 at: new Date().toISOString(),
                 agent: b.agent,
                 agentTitle: g.title,
@@ -374,20 +471,12 @@ export default {
                 ms: out.ms
             };
             try {
-                await e.HQ_KV.put('task:' + rec.id, JSON.stringify(rec), { expirationTtl: 10368000 });
-                await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({
-                    id: rec.id, at: rec.at, agent: rec.agent, agentTitle: rec.agentTitle,
-                    title: rec.title, delivery: rec.delivery, ms: rec.ms
-                }), { expirationTtl: 10368000 });
-            } catch (x) {}
+                await e.HQ_KV.put(storageKey,JSON.stringify(rec),{expirationTtl:THREAD_TTL});
+            } catch { return J({ok:false,error:'storage_unavailable'},503); }
             try {
-                await pushAll(e, {
-                    title: g.title + ' سلّم نتيجة',
-                    body: String(rec.delivery).slice(0, 140),
-                    taskId: rec.id,
-                    title2: b.title
-                });
-            } catch (x) {}
+                await e.HQ_KV.put('task:' + rec.id, JSON.stringify(rec), { expirationTtl: THREAD_TTL });
+                await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({id:rec.id,at:rec.at,agent:rec.agent,agentTitle:rec.agentTitle,title:rec.title,delivery:rec.delivery}), { expirationTtl: THREAD_TTL });
+            } catch { /* The result is already durable under the assignment ID. */ }
             return J({ ok: true, task: rec });
         }
 
@@ -408,6 +497,7 @@ export default {
         }
 
         if (r.method === 'POST' && u.pathname === '/transcribe') {
+            if (Number(r.headers.get('Content-Length')) > 20971520) return J({ok:false,error:'audio_too_big'},413);
             const buf = await r.arrayBuffer();
             if (!buf || buf.byteLength < 400) return J({ ok: false, error: 'audio_too_short' }, 400);
             if (buf.byteLength > 20 * 1024 * 1024) return J({ ok: false, error: 'audio_too_big' }, 413);
@@ -416,8 +506,9 @@ export default {
         }
 
         if (r.method === 'POST' && u.pathname === '/meeting') {
-            const b = await r.json();
-            const ids = (Array.isArray(b.agentIds) ? b.agentIds : []).filter((id) => A[id]).slice(0, 10);
+            const b = await r.json().catch(()=>null);
+            if (!b || typeof b.title!=='string' || !b.title.trim() || b.title.length>250 || (b.brief && (typeof b.brief!=='string'||b.brief.length>6000)))return J({ok:false,error:'bad_meeting'},400);
+            const ids = [...new Set(Array.isArray(b.agentIds) ? b.agentIds : [])].filter(id=>typeof id==='string'&&Object.hasOwn(A,id)).slice(0,10);
             if (!ids.length) return J({ ok: false, error: 'no_agents', agents: Object.keys(A) }, 400);
             if (!b.title) return J({ ok: false, error: 'title_required' }, 400);
 
@@ -469,10 +560,7 @@ export default {
                     id: rec.id, at: rec.at, agent: 'meeting', agentTitle: 'اجتماع (' + ids.length + ' وكلاء)',
                     title: rec.title, delivery: results.filter((x) => !x.error).length + ' من ' + ids.length + ' ردّوا'
                 }), { expirationTtl: 10368000 });
-            } catch (x) {}
-            try {
-                await pushAll(e, { title: 'اجتماع الوكلاء: ' + rec.title, body: results.filter((x) => !x.error).length + ' من ' + ids.length + ' ردّوا', taskId: rec.id });
-            } catch (x) {}
+            } catch { return J({ok:false,error:'storage_unavailable'},503); }
             return J({ ok: true, meeting: rec });
         }
 
@@ -484,22 +572,6 @@ export default {
         if (u.pathname === '/vapid-public') {
             const vapid = JSON.parse((await e.HQ_KV.get('vapid')) || 'null');
             return J({ ok: !!vapid, publicKey: vapid ? vapid.publicKey : null });
-        }
-
-        if (r.method === 'POST' && u.pathname === '/subscribe') {
-            const b = await r.json();
-            const sub = b.subscription || b;
-            if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
-                return J({ ok: false, error: 'bad_subscription' }, 400);
-            }
-            const id = 's-' + Date.now().toString(36);
-            await e.HQ_KV.put('sub:' + id, JSON.stringify({ id, endpoint: sub.endpoint, keys: sub.keys, at: new Date().toISOString() }), { expirationTtl: 10368000 });
-            return J({ ok: true, id });
-        }
-
-        if (r.method === 'POST' && u.pathname === '/push-test') {
-            const res = await pushAll(e, { title: 'مقر تَدَبُّر', body: 'تجربة إشعار: الوكيل جاهز', taskId: 'test' });
-            return J({ ok: true, results: res });
         }
 
         if (u.pathname === '/proposals') {

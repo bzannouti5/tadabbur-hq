@@ -530,11 +530,12 @@
                 '<div><dt>المخرجات</dt><dd>' + esc(a.outputs || 'لم تُكتب') + '</dd></div>' +
                 '</dl>' +
                 (a.audio ? '<p class="muted">اسم ملف صوتي سجّله المدير (الصوت نفسه غير محفوظ): ' + esc(a.audio) + '</p>' : '') +
-                (a.delivery ? '<div class="callout"><strong>تسليم مسجّل</strong><p>' + esc(a.delivery.note) + ' — ' + esc(fmt(a.delivery.at.slice(0, 10))) + '</p></div>' : '') +
+                (a.delivery ? '<div class="callout"><strong>تسليم مسجّل</strong><p>' + esc(a.delivery.note) + ' — ' + esc(fmt(a.delivery.at.slice(0, 10))) + '</p>' + (a.delivery.body ? '<div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.delivery.body) + '</div>' : '') + '</div>' : '') +
                 (a.review ? '<div class="callout"><strong>' + (a.review.decision === 'accepted' ? 'قرار: قبول' : 'قرار: إرجاع') + '</strong><p>' + esc(a.review.comment || 'بلا تعليق') + '</p></div>' : '') +
                 '<ol class="history">' + a.history.map(function (h) {
                     return '<li>' + esc(h.label) + ' <span>' + esc(fmt(h.at.slice(0, 10))) + '</span></li>';
                 }).join('') + '</ol>' +
+                (a.ai && a.ai.state==='error' ? '<p class="muted">التنفيذ ما تأكّدش.</p><button type="button" class="btn" data-act="retry-ai" data-id="' + esc(a.id) + '">عاود المحاولة</button>' : '') +
                 stepHTML(a) +
                 transferHTML(a) +
                 '</div>';
@@ -547,7 +548,7 @@
     }
 
     function stepHTML(a) {
-        var step = nextStep(a);
+        var step = a.ai && ['running','error','retry'].indexOf(a.ai.state)>=0 ? null : nextStep(a);
         var out = '';
         if (step) {
             out += '<div class="form">';
@@ -575,6 +576,7 @@
     }
 
     function transferHTML(a) {
+        if (a.ai) return '';
         if (a.status === 'approved' || a.status === 'cancelled') return '';
         return '<div class="form" style="border-top:1px dashed var(--hair);padding-top:12px;margin-top:14px">' +
             '<label class="field"><span>نقل التكليف إلى موظف آخر</span>' +
@@ -902,6 +904,7 @@
             '<button type="button" class="gbtn" data-act="signin"' + (AUTH.busy ? ' disabled' : '') + '>' +
             gicon + (AUTH.busy ? 'جاري الدخول…' : 'الدخول بحساب Google') +
             '</button>' +
+            ((AUTH.busy || AUTH.alt) ? '<button type="button" class="galink" data-act="resume">وقفت النافذة؟ كمّل الدخول</button>' : '') +
             (AUTH.alt ? '<button type="button" class="galink" data-act="alt-toggle" aria-expanded="' + (AUTH.altOpen ? 'true' : 'false') + '">' +
                 (AUTH.altOpen ? 'إخفاء الدخول بطريقة أخرى' : 'الدخول بطريقة أخرى') + '</button>' : '') +
             '<div class="galt"' + (AUTH.altOpen ? '' : ' hidden') + ' id="gate-alt">' +
@@ -990,9 +993,21 @@
         }
         /* داخل WebView (بحال APK) النافذة المنبثقة ما كتخدمش: نمشيو ديريكت للـredirect */
         if (inWebView()) { toRedirect(); return; }
+        /* النافذة المنبثقة كتقدر توقف بلا ما ترجع لا نجاح لا خطأ (بحال فبعض المتصفحات
+           اللي كتفتح النافذة فسياق آخر). ما نخلّيوش الزر عالق على «جاري الدخول…» للأبد. */
+        var settled = false;
+        var timer = setTimeout(function () {
+            if (settled || !AUTH.busy) return;
+            AUTH.busy = false;
+            AUTH.err = 'ما وصلناش رد من Google. عاود جرّب، ولا استعمل «كمّل الدخول» تحت.';
+            AUTH.alt = true;
+            render();
+        }, 75000);
         auth.signInWithPopup(prov).then(function () {
+            settled = true; clearTimeout(timer);
             /* onAuthStateChanged هو اللي كيكمل */
         }).catch(function (err) {
+            settled = true; clearTimeout(timer);
             var code = (err && err.code) || '';
             var msg = String((err && err.message) || '');
             if (REDIRECT_CODES.indexOf(code) >= 0 || /disallowed_useragent|webview/i.test(msg)) {
@@ -1002,6 +1017,26 @@
             AUTH.busy = false;
             AUTH.err = authMsg(code, err);
             AUTH.alt = true;   /* Google طاح فعلاً: نسجّلو المخرج الاحتياطي */
+            render();
+        });
+    }
+
+    /* كملّ الدخول اللي وصل فالخلفية (redirect) ولا اللي تسجّل من نافذة ما رجّعتش الرد. */
+    function resumeSignIn() {
+        var auth = AUTH.auth;
+        if (!auth) { AUTH.err = 'وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة.'; render(); return; }
+        AUTH.busy = true; AUTH.err = ''; render();
+        auth.getRedirectResult().then(function (res) {
+            if (res && res.user) { AUTH.busy = false; render(); return; }
+            if (auth.currentUser) { AUTH.busy = false; render(); return; }
+            AUTH.busy = false;
+            AUTH.err = 'مازال ما وصلش حساب. عاود جرّب الدخول بحساب Google، ولا استعمل «الدخول بطريقة أخرى».';
+            AUTH.alt = true;
+            render();
+        }).catch(function (e) {
+            AUTH.busy = false;
+            AUTH.err = authMsg((e && e.code) || '', e);
+            AUTH.alt = true;
             render();
         });
     }
@@ -1022,6 +1057,8 @@
         try { document.documentElement.classList.toggle('hq-authed', !!(AUTH.user && allowed(AUTH.user))); } catch (e) {}
         if (AUTH.user && allowed(AUTH.user)) {
             window.HQ = {
+                sessionId: AUTH.user.uid,
+                getToken: AUTH.user.getIdToken.bind(AUTH.user),
                 get assignments() { return assignments; },
                 persist: persist, record: record, render: render, staff: STAFF, nowISO: nowISO
             };
@@ -1100,7 +1137,7 @@
             '<span class="fchip me" dir="ltr" title="الحساب المتصل">' + esc(emailOf(AUTH.user)) + '</span>' +
             '<button type="button" class="fchip out" data-act="signout">خروج</button></div>' +
             '</div>' +
-            '<nav class="tabs" aria-label="أقسام المقر">' + nav + '</nav>' +
+            '<nav class="tabs" aria-label="أقسام المقر">' + '<button type="button" data-hq-chat>حوار مع وكيل</button>' + nav + '</nav>' +
             '</div></header>' +
             '<div class="wrap">' +
             (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
@@ -1213,6 +1250,8 @@
     function act(name, el) {
         var id = el.getAttribute('data-id');
         if (name === 'signin') { signIn(); return; }
+        if (name === 'resume') { resumeSignIn(); return; }
+        if (name === 'retry-ai') { var retry=find(id); if(retry && retry.ai && retry.ai.state==='error'){ retry.ai={state:'retry'};persist();render(); } return; }
         if (name === 'signout') { signOutUser(); return; }
         if (name === 'forgot') { forgotPassword(); return; }
         if (name === 'alt-toggle') {
@@ -1276,9 +1315,11 @@
         var title = (draft.title || '').trim();
         if (!staffId) { state.error = 'اختر الموظف أولاً.'; render(); return; }
         if (!title) { state.error = 'اكتب عنوان التكليف أولاً.'; render(); return; }
+        if(title.length>250 || (draft.brief||'').length>6000 || (draft.outputs||'').length>1000){state.error='التكليف طويل بزاف. نقص من العنوان أو التفاصيل.';render();return;}
         var s = staffById(staffId);
+        if (!s) { state.error='اختار وكيل من الفريق.';render();return; }
         var a = {
-            id: 'a-' + Date.now(),
+            id: 'a-' + crypto.randomUUID(),
             title: title,
             brief: (draft.brief || '').trim(),
             outputs: (draft.outputs || '').trim(),
@@ -1293,6 +1334,7 @@
         record('تكليف جديد: ' + a.title + ' — أُسند إلى ' + (s ? s.short : 'موظف'));
         if (mode === 'direct') {
             state.newTask = { staffId: staffId, title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
+            state.open = a.id;
             state.msg = 'أُسند التكليف إلى ' + (s ? s.short : 'الموظف') + ' وسُجّل في القائمة.';
         } else {
             state.draft = { title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
@@ -1325,6 +1367,7 @@
         if (ida === idb) { state.error = 'اختر مهمتين مختلفتين.'; render(); return; }
         var A = find(ida), B = find(idb);
         if (!A || !B) return;
+        if(A.ai||B.ai){state.error='ما يمكنش تبدّل الوكيل لتكليف بدا عند الذكاء الاصطناعي. دير تكليف جديد للوكيل الآخر.';render();return;}
         if (A.staffId === B.staffId) { state.error = 'المهمتان عند الموظف نفسه، فلا شيء يُبادل.'; render(); return; }
         var sA = staffById(A.staffId), sB = staffById(B.staffId);
         A.staffId = sB.id; B.staffId = sA.id;
@@ -1422,6 +1465,15 @@
         render();
         window.scrollTo(0, 0);
     }
+
+    /* ملي ترجع للصفحة بعد نافذة Google، جرّب تكمّل الدخول بوحدك. */
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && AUTH.busy && AUTH.auth) {
+            AUTH.auth.getRedirectResult().then(function (res) {
+                if ((res && res.user) || AUTH.auth.currentUser) { AUTH.busy = false; render(); }
+            }).catch(function () {});
+        }
+    });
 
     document.addEventListener('submit', function (e) {
         var f = e.target;

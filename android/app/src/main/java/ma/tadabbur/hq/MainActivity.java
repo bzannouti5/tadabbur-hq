@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
                 hideSplash();
                 pageLoaded = true;
                 stampVersion(view);
-                if (idToken != null) injectToken(view, idToken);
+                if (idToken != null && isHQPage(url)) injectToken(view, idToken);
             }
 
             @Override
@@ -400,7 +400,9 @@ public class MainActivity extends Activity {
 
     /** Hands the Google ID token to the page and exchanges it for a Firebase session. */
     private void injectToken(WebView view, String token) {
-        String js = "(function(){var tok='" + token + "';var tries=0;function go(){"
+        if (view != web || !isHQPage(view.getUrl())) return;
+        idToken = null;
+        String js = "(function(){var tok=" + org.json.JSONObject.quote(token) + ";var tries=0;function go(){if(location.origin!=='https://bzannouti5.github.io'||!/^\\/tadabbur-hq\\/(index\\.html)?$/.test(location.pathname))return;"
                 + "try{if(window.firebase&&firebase.auth&&firebase.apps&&firebase.apps.length){"
                 + "firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok))"
                 + ".then(function(){window.__TDB_NATIVE_SIGNIN='ok';})"
