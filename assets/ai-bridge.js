@@ -28,6 +28,12 @@
         el.style.opacity = '1';
     }
 
+    function htmlText(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
     function stamp() { return new Date().toISOString(); }
 
     /* البوابة: ما كيترسم حتى شي حاجة حتى يكون المدير داخل (app.js كيزيد hq-authed). */
@@ -142,16 +148,16 @@
             '<button type="button" id="hq-recruit-x" style="border:0;background:none;font-size:18px;color:#6b7a72">×</button></div>';
         pack.items.forEach(function (it) {
             html += '<div class="hq-prop" style="border:1px solid #e6ede9;border-radius:10px;padding:8px;margin-bottom:8px">' +
-                '<div style="font-weight:700">' + it.name + '</div>' +
-                '<div>' + (it.why || '') + '</div>' +
-                '<div style="color:#4b5b53;font-size:13px">مجاني: ' + (it.free || '—') + '</div>' +
-                '<div style="color:#4b5b53;font-size:13px">العربية: ' + (it.arabic || '—') + '</div>' +
-                '<div style="color:#8a6a3c;font-size:12px">الخطر: ' + (it.risk || '—') + '</div>' +
-                (it.url ? '<div style="font-size:12px;word-break:break-all;color:#0b5c3a">' + it.url + '</div>' : '') +
+                '<div style="font-weight:700">' + htmlText(it.name) + '</div>' +
+                '<div>' + htmlText((it.why || '')) + '</div>' +
+                '<div style="color:#4b5b53;font-size:13px">مجاني: ' + htmlText((it.free || '—')) + '</div>' +
+                '<div style="color:#4b5b53;font-size:13px">العربية: ' + htmlText((it.arabic || '—')) + '</div>' +
+                '<div style="color:#8a6a3c;font-size:12px">الخطر: ' + htmlText((it.risk || '—')) + '</div>' +
+                (it.url ? '<div style="font-size:12px;word-break:break-all;color:#0b5c3a">' + htmlText(it.url) + '</div>' : '') +
                 '<div style="font-size:12px;color:#6b7a72">تحقّق: من المصدر الرسمي فقط (ما تجرّبش الـAPI)</div>' +
                 '<div style="display:flex;gap:8px;margin-top:6px">' +
-                '<button type="button" data-hq-decide="approve" data-id="' + it.id + '" style="flex:1;padding:8px;border:0;border-radius:8px;background:#0b5c3a;color:#fff;font-weight:600">وافق</button>' +
-                '<button type="button" data-hq-decide="reject" data-id="' + it.id + '" style="flex:1;padding:8px;border:1px solid #c9d4ce;border-radius:8px;background:#fff;color:#8f2d35;font-weight:600">رفض</button>' +
+                '<button type="button" data-hq-decide="approve" data-id="' + htmlText(it.id) + '" style="flex:1;padding:8px;border:0;border-radius:8px;background:#0b5c3a;color:#fff;font-weight:600">وافق</button>' +
+                '<button type="button" data-hq-decide="reject" data-id="' + htmlText(it.id) + '" style="flex:1;padding:8px;border:1px solid #c9d4ce;border-radius:8px;background:#fff;color:#8f2d35;font-weight:600">رفض</button>' +
                 '</div></div>';
         });
         box.innerHTML = html;
@@ -185,7 +191,43 @@
 
     /* ============================ الصوت ============================ */
 
-    var rec = null, chunks = [], recording = false;
+    var rec = null, micPending = false, micStream = null, micRun = 0;
+    var micIcon = '<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:middle"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg>';
+    var stopIcon = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>';
+
+
+    function micHelp(text) {
+        var el = document.getElementById('hq-mic-help');
+        if (el) el.remove();
+        if (!text || !authed()) return;
+        el = document.createElement('div');
+        el.id = 'hq-mic-help';
+        el.setAttribute('role', 'status');
+        el.dir = 'rtl';
+        var oldChip = document.getElementById('hq-ai-chip');
+        if (oldChip) oldChip.remove();
+        el.style.cssText = 'position:fixed;inset-inline:12px;bottom:70px;z-index:10001;padding:12px;background:#fff;color:#27352d;border:1px solid #0b5c3a;border-radius:12px;box-shadow:0 5px 15px #0002;font:15px/1.7 Cairo,system-ui,sans-serif';
+        el.appendChild(document.createTextNode(text + ' '));
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'سد';
+        close.addEventListener('click', function () { el.remove(); });
+        el.appendChild(close);
+        document.body.appendChild(el);
+    }
+
+    function micError(err) {
+        switch (err && err.name) {
+            case 'NotAllowedError': case 'PermissionDeniedError': case 'SecurityError':
+                return window.TadabburNative || window.__TDB_APP_VERSION
+                    ? 'الميكرو مسدود. من إعدادات الهاتف ← التطبيقات ← مقر تدبر ← الأذونات ← الميكروفون ← السماح. من بعد عاود جرّب.'
+                    : 'الميكرو مسدود. فـChrome، دوس على رمز إعدادات الموقع (أو 🔒) حدا العنوان ← الأذونات ← الميكروفون ← السماح. من بعد عاود جرّب.';
+            case 'NotFoundError': case 'DevicesNotFoundError': return 'ما لقيناش ميكرو فهاد الجهاز. إلا كنت رابط سماعات، تأكد راه خدامين وعاود جرّب.';
+            case 'NotReadableError': case 'TrackStartError': case 'AbortError': return 'الميكرو ما قدرش يبدا. سدّ أي تطبيق آخر كيسجّل بالصوت وعاود جرّب.';
+            case 'NotSupportedError': return 'هاد المتصفح ما لقا حتى صيغة مدعومة للتسجيل. جرّب Chrome محدث، أو كتب التكليف.';
+            default: return 'تعذّر التسجيل. تأكد من إذن الميكرو فإعدادات الجهاز وعاود جرّب، أو كتب التكليف.';
+        }
+    }
 
     function micButton() {
         if (document.getElementById('hq-mic')) return;
@@ -193,10 +235,11 @@
         b.type = 'button';
         b.id = 'hq-mic';
         b.title = 'تكليف بالصوت (دارجة أو عربية)';
+        b.setAttribute('aria-label', 'بدا تسجيل تكليف بالصوت');
         b.style.cssText = 'position:fixed;inset-inline-end:12px;bottom:12px;z-index:9999;width:52px;height:52px;' +
             'border-radius:50%;border:0;background:#0b5c3a;color:#fff;font-size:22px;line-height:52px;' +
             'box-shadow:0 6px 18px rgba(11,92,58,.35);cursor:pointer';
-        b.textContent = '🎤';
+        b.innerHTML = micIcon;
         b.addEventListener('click', toggleRecording);
         document.body.appendChild(b);
     }
@@ -211,68 +254,129 @@
     }
 
     function toggleRecording() {
+        if (!authed() || micPending) return;
         var b = document.getElementById('hq-mic');
-        if (recording) {
-            if (rec) rec.stop();
+        if (rec && rec.state === 'recording') { rec.stop(); return; }
+        micHelp('');
+        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+            micHelp('التسجيل ما متاحش هنا. حلّ المقر فـChrome محدث عبر HTTPS، أو كتب التكليف.');
             return;
         }
-        if (!navigator.mediaDevices || !window.MediaRecorder) {
-            chip('هاد المتصفح ما كيسجلش الصوت', 'bad');
-            return;
+        var run = ++micRun;
+        var chunks = [], timer = 0;
+        micPending = true;
+        b.disabled = true;
+        var pending;
+        try { pending = navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch (err) { pending = Promise.reject(err); }
+        function release() {
+            clearTimeout(timer);
+            if (run !== micRun) return;
+            if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); });
+            micStream = null;
+            rec = null;
+            micPending = false;
+            b.disabled = false;
+            b.innerHTML = micIcon;
+            b.style.background = '#0b5c3a';
+            b.setAttribute('aria-label', 'بدا تسجيل تكليف بالصوت');
         }
-        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-            chunks = [];
-            rec = new MediaRecorder(stream, { mimeType: 'audio/webm' });
-            rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-            rec.onstop = function () {
-                recording = false;
-                b.textContent = '🎤';
-                b.style.background = '#0b5c3a';
-                stream.getTracks().forEach(function (t) { t.stop(); });
-                var blob = new Blob(chunks, { type: 'audio/webm' });
-                if (blob.size < 800) { chip('التسجيل قصير بزاف', 'bad'); return; }
-                chip('كنفهم فالتسجيل…', 'busy');
-                fetch(API + '/transcribe?lang=ar', {
-                    method: 'POST',
-                    headers: { 'content-type': 'audio/webm' },
-                    body: blob
-                }).then(function (r) { return r.json(); }).then(function (d) {
-                    if (!d || !d.ok || !d.text) throw new Error((d && (d.error || d.message)) || 'ما سمعتش مزيان');
-                    var txt = d.text.trim();
-                    var okTitle = setField('title', txt.length > 90 ? txt.slice(0, 90) : txt);
-                    if (txt.length > 90) setField('brief', txt);
-                    if (!okTitle) {
-                        var t = document.querySelector('[data-draft="title"]');
-                        if (t) { t.value = txt; t.dispatchEvent(new Event('input', { bubbles: true })); }
-                    }
-                    chip('تسجل النص — راجعه ومن بعد أسند', 'ok');
-                }).catch(function (err) {
-                    chip('تعذّر تحويل الصوت: ' + ((err && err.message) || err), 'bad');
-                });
+        pending.then(function (stream) {
+            if (!authed() || run !== micRun) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+            micStream = stream;
+            var mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(function (type) {
+                return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type);
+            });
+            rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            var active = rec;
+            active.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+            active.onerror = function (e) {
+                release();
+                if (run === micRun) { ++micRun; micHelp(micError(e.error)); }
             };
-            rec.start();
-            recording = true;
-            b.textContent = '⏹';
+            active.onstop = function () {
+                release();
+                if (!authed() || run !== micRun) return;
+                var blob = new Blob(chunks, { type: active.mimeType || (chunks[0] && chunks[0].type) || 'application/octet-stream' });
+                if (blob.size < 800) { micHelp('التسجيل قصير بزاف. جرّب مرة أخرى.'); return; }
+                micPending = true;
+                b.disabled = true;
+                chip('كنحوّل التسجيل لنص…', 'busy');
+                fetch(API + '/transcribe?lang=ar', { method:'POST', headers:{ 'content-type':blob.type }, body:blob })
+                    .then(function (r) { return r.json(); }).then(function (d) {
+                        if (!authed() || run !== micRun) return;
+                        var txt = d && d.ok && typeof d.text === 'string' ? d.text.trim() : '';
+                        if (!txt) { micHelp('ما قدرناش نخرجو نص. جرّب التسجيل فبلاصة هادئة أو كتب التكليف.'); return; }
+                        var okTitle = setField('title', txt.length > 90 ? txt.slice(0, 90) : txt);
+                        if (okTitle && txt.length > 90) setField('brief', txt);
+                        if (!okTitle) {
+                            var t = document.querySelector('[data-draft="title"]');
+                            if (t) { t.value = txt; t.dispatchEvent(new Event('input', { bubbles:true })); }
+                            else { micHelp('النص المسجّل (راجعو ونسخو لخانة التكليف): ' + txt); return; }
+                        }
+                        chip('تسجل النص. راجعو ومن بعد أسند.', 'ok');
+                    }).catch(function () {
+                        if (run === micRun && authed()) micHelp('ما قدرناش نحوّلو الصوت دابا. تأكد من الإنترنت وعاود جرّب، أو كتب التكليف.');
+                    }).finally(function () { if (run === micRun) { micPending = false; b.disabled = false; } });
+            };
+            active.start();
+            micPending = false;
+            b.disabled = false;
+            b.innerHTML = stopIcon;
             b.style.background = '#8f2d35';
-            chip('كنسجل… دوس باش تحبس', 'busy');
-        }).catch(function () { chip('ما قدرتش نوصل للميكرو', 'bad'); });
+            b.setAttribute('aria-label', 'وقف التسجيل');
+            timer = setTimeout(function () { if (active.state === 'recording') active.stop(); }, 60000);
+            chip('كنسجّل… دوس باش تحبس.', 'busy');
+        }).catch(function (err) {
+            release();
+            if (run === micRun && authed()) micHelp(micError(err));
+        });
     }
 
-    var speaking = false;
-    function speak(text) {
-        if (!window.speechSynthesis) { chip('المتصفح ما كيدعمش القراءة الصوتية', 'bad'); return; }
-        if (speaking) { window.speechSynthesis.cancel(); speaking = false; chip('توقف', 'ok'); return; }
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ar-MA';
-        var vs = window.speechSynthesis.getVoices() || [];
-        for (var i = 0; i < vs.length; i++) {
-            if ((vs[i].lang || '').indexOf('ar') === 0) { u.voice = vs[i]; break; }
+    var nativeVoice = false, observedBridge = false;
+    function arabicVoice() {
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return null;
+        var voices = speechSynthesis.getVoices().filter(function (v) { return /^ar(?:[-_]|$)/i.test(v.lang); });
+        return voices.find(function (v) { return /^ar[-_]ma$/i.test(v.lang); }) || voices[0] || null;
+    }
+    function voiceAvailable() {
+        return window.TadabburNative || window.__TDB_APP_VERSION ? nativeVoice : !!arabicVoice();
+    }
+    function refreshVoice() {
+        if (!authed()) return;
+        var latest = document.getElementById('hq-speak');
+        if (latest) latest.hidden = !voiceAvailable();
+        document.querySelectorAll('[data-speak]').forEach(function (b) { b.hidden = !voiceAvailable(); });
+        document.querySelectorAll('[data-voice-unavailable]').forEach(function (el) { el.hidden = voiceAvailable(); });
+    }
+    function setupVoice() {
+        if (!authed()) return;
+        if (window.TadabburNative && typeof TadabburNative.postMessage === 'function' && !observedBridge) {
+            observedBridge = true;
+            TadabburNative.onmessage = function (event) {
+                if (event.data === 'ready' || event.data === 'unavailable') {
+                    nativeVoice = event.data === 'ready';
+                    refreshVoice();
+                }
+            };
+            TadabburNative.postMessage(JSON.stringify({ action: 'status' }));
         }
+        refreshVoice();
+    }
+    function speak(text) {
+        if (!authed() || !voiceAvailable()) return;
+        if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') {
+            TadabburNative.postMessage(JSON.stringify({ action: 'speak', text: text.slice(0, 3800) }));
+            return;
+        }
+        var voice = arabicVoice();
+        if (!voice) return;
+        if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+        var u = new SpeechSynthesisUtterance(text);
+        u.voice = voice;
+        u.lang = voice.lang;
         u.rate = 0.98;
-        u.onend = function () { speaking = false; };
-        speaking = true;
-        window.speechSynthesis.speak(u);
-        chip('كنقرا التسليم بالصوت', 'ok');
+        speechSynthesis.speak(u);
     }
 
     function lastDeliveryText() {
@@ -294,6 +398,8 @@
         b.type = 'button';
         b.id = 'hq-speak';
         b.title = 'اسمع آخر تسليم';
+        b.setAttribute('aria-label', b.title);
+        b.hidden = !voiceAvailable();
         b.style.cssText = 'position:fixed;inset-inline-end:12px;bottom:72px;z-index:9999;width:52px;height:52px;' +
             'border-radius:50%;border:1px solid #c9d4ce;background:#fff;color:#0b5c3a;font-size:22px;line-height:52px;' +
             'box-shadow:0 6px 18px rgba(11,92,58,.18);cursor:pointer';
@@ -356,13 +462,14 @@
                     m.results.filter(function (x) { return !x.error; }).length + '/' + m.results.length + ' ردّوا</div>' +
                     m.results.map(function (x) {
                         return '<div class="hq-min" style="border:1px solid #e6ede9;border-radius:10px;padding:8px;margin-bottom:6px">' +
-                            '<div style="font-weight:700">' + x.agentTitle + '</div>' +
-                            '<div>' + (x.error ? ('خطأ: ' + x.error) : (x.delivery || '')) + '</div>' +
+                            '<div style="font-weight:700">' + htmlText(x.agentTitle) + '</div>' +
+                            '<div>' + htmlText((x.error ? ('خطأ: ' + x.error) : (x.delivery || ''))) + '</div>' +
                             (x.body ? '<details><summary style="cursor:pointer;color:#0b5c3a;font-size:13px">التفصيل</summary>' +
-                                '<pre style="white-space:pre-wrap;font:13px/1.6 system-ui;margin:6px 0 0">' + x.body + '</pre></details>' : '') +
-                            '<button type="button" data-speak="' + x.agent + '" style="margin-top:6px;padding:6px 10px;border:1px solid #c9d4ce;border-radius:8px;background:#fff;color:#0b5c3a">🔊 اسمع</button>' +
+                                '<pre style="white-space:pre-wrap;font:13px/1.6 system-ui;margin:6px 0 0">' + htmlText(x.body) + '</pre></details>' : '') +
+                            (x.error || !(x.body || x.delivery) ? '' : '<button type="button" hidden data-speak="' + htmlText(x.agent) + '" style="margin-top:6px;padding:6px 10px;border:1px solid #c9d4ce;border-radius:8px;background:#fff;color:#0b5c3a">🔊 اسمع</button>') +
                             '</div>';
-                    }).join('');
+                    }).join('') + '<p data-voice-unavailable>القراءة بالصوت ما متوفراش دابا. المحضر باقي مقروء هنا.</p>';
+                refreshVoice();
                 out.addEventListener('click', function (ev) {
                     var b2 = ev.target.closest('[data-speak]');
                     if (!b2) return;
@@ -403,13 +510,22 @@
         uiOn = true;
         micButton();
         speakButton();
+        setupVoice();
         meetingButton();
         setTimeout(loadProposals, 800);
     }
 
     function unmountUI() {
+        if (!uiOn) return;
         uiOn = false;
-        ['hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
+        ++micRun;
+        if (rec && rec.state !== 'inactive') rec.stop();
+        if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); });
+        rec = micStream = null;
+        micPending = false;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') TadabburNative.postMessage(JSON.stringify({ action: 'stop' }));
+        ['hq-mic-help', 'hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el && el.parentNode) el.parentNode.removeChild(el);
         });
@@ -420,6 +536,7 @@
     }
 
     function boot() {
+        if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', refreshVoice);
         setInterval(tick, TICK);
         apply();
         try {

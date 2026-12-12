@@ -8,8 +8,8 @@ android {
         applicationId 'ma.tadabbur.hq'
         minSdk 23
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
 
         // Filled in from the Firebase/Google Cloud console: the Web client ID of the
         // tadabbur-platform project. Empty until Main provides it; the app then behaves like v1.4.
@@ -51,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'androidx.credentials:credentials:1.3.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.0'

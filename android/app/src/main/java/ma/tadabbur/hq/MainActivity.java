@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "TadabburHQ";
     private static final String START_URL = "https://bzannouti5.github.io/tadabbur-hq/";
     private static final int BRAND = 0xFF0B5C3A;
-    private static final String APP_VERSION = "1.5";
+    private static final String APP_VERSION = "1.6";
     private static final String CHROME_UA =
             "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
@@ -56,6 +56,102 @@ public class MainActivity extends Activity {
     private View splash;
     private String idToken = null;
     private boolean pageLoaded = false;
+
+    private static final String HQ_ORIGIN = "https://bzannouti5.github.io";
+    private static final int MIC_PERMISSION = 4016;
+    private android.webkit.PermissionRequest pendingMic;
+    private boolean micPermissionInFlight;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean arabicVoiceReady;
+    private androidx.webkit.JavaScriptReplyProxy voiceStatusReply;
+
+    private boolean isHQOrigin(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme())
+                && "bzannouti5.github.io".equals(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    private boolean isHQPage(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        String path = uri.getPath();
+        return isHQOrigin(uri) && ("/tadabbur-hq/".equals(path) || "/tadabbur-hq/index.html".equals(path));
+    }
+
+    private boolean mayGrantMic(android.webkit.PermissionRequest request) {
+        return web != null && isHQPage(web.getUrl()) && isHQOrigin(request.getOrigin())
+                && java.util.Arrays.asList(request.getResources()).contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+    }
+
+    private void handleMicRequest(android.webkit.PermissionRequest request) {
+        if (!mayGrantMic(request)) { request.deny(); return; }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] { android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        } else if (!micPermissionInFlight) {
+            pendingMic = request;
+            micPermissionInFlight = true;
+            requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, MIC_PERMISSION);
+        } else {
+            request.deny();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != MIC_PERMISSION) return;
+        micPermissionInFlight = false;
+        android.webkit.PermissionRequest request = pendingMic;
+        pendingMic = null;
+        if (request == null) return;
+        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && mayGrantMic(request)) {
+            request.grant(new String[] { android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        } else request.deny();
+    }
+
+    private void setupNativeVoice() {
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        androidx.webkit.WebViewCompat.addWebMessageListener(web, "TadabburNative",
+                java.util.Collections.singleton(HQ_ORIGIN), (view, message, origin, mainFrame, reply) -> {
+            if (view != web || !mainFrame || !isHQOrigin(origin) || !isHQPage(view.getUrl())) return;
+            String data = message.getData();
+            if (data == null || data.length() > 24000) return;
+            try {
+                org.json.JSONObject value = new org.json.JSONObject(data);
+                String action = value.optString("action");
+                if ("status".equals(action)) {
+                    voiceStatusReply = reply;
+                    reply.postMessage(arabicVoiceReady ? "ready" : "unavailable");
+                } else if ("stop".equals(action) && tts != null) {
+                    tts.stop();
+                } else if ("speak".equals(action) && arabicVoiceReady && tts != null) {
+                    String text = value.optString("text").trim();
+                    if (text.isEmpty() || text.length() > android.speech.tts.TextToSpeech.getMaxSpeechInputLength()) return;
+                    if (tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hq-delivery") != android.speech.tts.TextToSpeech.SUCCESS) {
+                        reply.postMessage("unavailable");
+                    }
+                }
+            } catch (org.json.JSONException ignored) { }
+        });
+        tts = new android.speech.tts.TextToSpeech(this, result -> getWindow().getDecorView().post(() -> {
+            if (isDestroyed() || tts == null || result != android.speech.tts.TextToSpeech.SUCCESS) return;
+            java.util.Locale ar = new java.util.Locale("ar");
+            if (tts.isLanguageAvailable(ar) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) {
+                java.util.Set<android.speech.tts.Voice> voices = tts.getVoices();
+                if (voices != null) for (android.speech.tts.Voice v : voices) {
+                    if ("ar".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired()
+                            && (v.getFeatures() == null || !v.getFeatures().contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+                            && tts.setVoice(v) == android.speech.tts.TextToSpeech.SUCCESS) {
+                        arabicVoiceReady = true;
+                        break;
+                    }
+                }
+            }
+            if (voiceStatusReply != null && web != null && isHQPage(web.getUrl())) {
+                voiceStatusReply.postMessage(arabicVoiceReady ? "ready" : "unavailable");
+            }
+        }));
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -93,6 +189,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setUserAgentString(CHROME_UA);
 
+        setupNativeVoice();
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -109,6 +206,12 @@ public class MainActivity extends Activity {
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
                 // only http/https ever load, and always inside this WebView
                 return !(scheme.equals("http") || scheme.equals("https"));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                voiceStatusReply = null;
+                if (tts != null) tts.stop();
             }
 
             @Override
@@ -129,6 +232,16 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                handleMicRequest(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(android.webkit.PermissionRequest request) {
+                if (pendingMic == request) pendingMic = null;
+            }
+
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
                 final WebView popup = new WebView(MainActivity.this);
@@ -340,6 +453,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pendingMic != null) { pendingMic.deny(); pendingMic = null; }
+        voiceStatusReply = null;
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         if (web != null) {
             web.loadUrl("about:blank");
             web.destroy();
