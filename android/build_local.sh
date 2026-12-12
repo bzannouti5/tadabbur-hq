@@ -19,7 +19,7 @@ $BT/aapt2 compile --dir $SRC/res -o $B/res.zip
 echo "== aapt2 link"
 $BT/aapt2 link -o $B/base.apk -I $AJ --manifest $B/AndroidManifest.xml -R $B/res.zip \
   --java $B/gen --min-sdk-version 23 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0 --auto-add-overlay
+  --version-code 5 --version-name 1.4 --auto-add-overlay
 find $B/gen -name "*.java"
 
 echo "== javac"
@@ -37,13 +37,20 @@ zip -qj $B/unsigned.apk $B/dex/classes.dex
 
 echo "== align + sign"
 $BT/zipalign -f -p 4 $B/unsigned.apk $B/aligned.apk
-keytool -genkeypair -keystore $B/debug.keystore -storepass android -keypass android \
-  -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
-  -keyalg RSA -keysize 2048 -validity 10000 2>&1 | tail -1 || true
+# keep the same signing key across builds so assetlinks and in-place updates stay valid
+if [ -f /tmp/hq/debug-v1.1.keystore ]; then
+  cp /tmp/hq/debug-v1.1.keystore $B/debug.keystore
+  echo "using existing keystore"
+else
+  keytool -genkeypair -keystore $B/debug.keystore -storepass android -keypass android \
+    -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+    -keyalg RSA -keysize 2048 -validity 10000 2>&1 | tail -1 || true
+  cp $B/debug.keystore /tmp/hq/debug-v1.1.keystore
+fi
 $BT/apksigner sign --ks $B/debug.keystore --ks-pass pass:android --key-pass pass:android \
-  --ks-key-alias androiddebugkey --out /tmp/tadabbur-hq-1.0.apk $B/aligned.apk
+  --ks-key-alias androiddebugkey --out /tmp/tadabbur-hq-1.4.apk $B/aligned.apk
 
-ls -la /tmp/tadabbur-hq-1.0.apk
+ls -la /tmp/tadabbur-hq-1.4.apk
 echo "== verify"
-$BT/apksigner verify --print-certs /tmp/tadabbur-hq-1.0.apk | head -6
-$BT/aapt2 dump badging /tmp/tadabbur-hq-1.0.apk 2>/dev/null | head -4
+$BT/apksigner verify --print-certs /tmp/tadabbur-hq-1.4.apk | head -6
+$BT/aapt2 dump badging /tmp/tadabbur-hq-1.4.apk 2>/dev/null | head -4
