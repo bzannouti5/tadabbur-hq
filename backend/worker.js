@@ -27,6 +27,9 @@ const SOURCES = [
     'https://console.groq.com/docs/rate-limits'
 ];
 
+/* الخدمات اللي عندنا دابا — ما خاصش وكيل التوظيف يعاود يقترحها. قابلة للتحديث من KV: known */
+const KNOWN = ['Groq', 'Cerebras', 'Google AI Studio (Gemini)', 'OpenRouter', 'Cloudflare Workers AI', 'Mistral', 'Hugging Face Inference'];
+
 const J = (o, s = 200) => new Response(JSON.stringify(o), {
     status: s,
     headers: Object.assign({}, H, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -93,6 +96,7 @@ async function runAgent(env, agentId, g, userMsg) {
 /* وكيل التوظيف: كيقرا صفحات رسمية، كيستخرج مرشحين، وكيسجلهم في KV. */
 async function recruit(env) {
     const rejected = JSON.parse((await env.HQ_KV.get('rejected')) || '[]');
+    const known = JSON.parse((await env.HQ_KV.get('known')) || 'null') || KNOWN;
     let corpus = '';
     const read = [];
     for (const u of SOURCES) {
@@ -109,15 +113,18 @@ async function recruit(env) {
     }
     const sys = [
         'أنت «مسؤول التوظيف» فمقر تَدَبُّر. مهمتك تقترح على المدير خدمات وموديلات AI مجانية يزيد بها الفريق.',
-        'قواعد صارمة:',
-        '- اقترح فقط ما يظهر فالمصادر المرفقة. ما تخترعش أسعاراً ولا حدوداً ولا أسماء.',
-        '- ما تقترحش شي حاجة كتحتاج كارط بنكية.',
-        '- ما تعاودش تقترح شي حاجة موجودة فقائمة المرفوض.',
-        '- إلا ما لقيت حتى جديد، أعد {"items":[]} بلا زيادة.',
-        '- كل مرشح: علاش كيصلح لمقر تعليمي عربي، شحال مجاني بالأرقام من المصدر، وواش كيدعم العربية.',
+        'قواعد صارمة، وما خاصكش تخالفها:',
+        '1) اقترح فقط ما يظهر فالمصادر المرفقة. ما تخترعش أسعاراً ولا حدوداً ولا أسماء.',
+        '2) ما تقترحش شي حاجة كتحتاج كارط بنكية. إلا كان فيها أي شك فهاد النقطة، ما تقترحهاش.',
+        '3) ما تعاودش تقترح شي حاجة موجودة عندنا دابا، ولا شي حاجة فقائمة المرفوض.',
+        '4) إلا كان المرشح ضعيف، قديم، غير مؤكد، ولا المصدر ما فيهش أرقام واضحة: ما تقترحهش.',
+        '5) الخطر خاصو يكون حقيقي ومحدد ماشي «لا يوجد»: حدود المعدل، حدود الاستعمال التجاري، واش كيحتاج كارط، واش كيقدر يحبس الخدمة بلا إشعار، وشنو كيتوقع من البيانات.',
+        '6) إلا ما لقيت حتى مرشح يستحق، أعد {"items":[]} — هادا جواب مقبول ومطلوب، ماشي فشل.',
+        '7) كل مرشح: علاش كيصلح لمقر تعليمي عربي، شحال مجاني بالأرقام من المصدر، وواش كيدعم العربية.',
         'أعد JSON فقط: {"items":[{"name":"","why":"","free":"","needs_card":false,"arabic":"","url":"","risk":""}]}'
     ].join('\n');
-    const user = 'المرفوض سابقاً: ' + (rejected.length ? rejected.join(' | ') : 'لا شيء') +
+    const user = 'الموجود عندنا دابا (ما تقترحهش): ' + known.join(' | ') +
+        '\nالمرفوض سابقاً: ' + (rejected.length ? rejected.join(' | ') : 'لا شيء') +
         '\nالمصادر:' + corpus + '\n\nاقترح من 0 إلى 4 مرشحين. أعد JSON فقط.';
 
     const { raw, ms } = await runAgent(env, 'recruiter', { prompt: sys }, user);
@@ -133,7 +140,14 @@ async function recruit(env) {
         risk: String(x.risk || '').slice(0, 200),
         verified: 'source_only',
         status: 'pending'
-    })).filter((x) => x.name && !x.needs_card);
+    })).filter((x) => {
+        if (!x.name || x.needs_card) return false;
+        const n = String(x.name).toLowerCase();
+        if (known.some((k) => { const kk = String(k).toLowerCase(); return n === kk || n.indexOf(kk.split(' ')[0]) === 0; })) return false;
+        if (!x.free || x.free.length < 4) return false;
+        if (!x.risk || x.risk === 'لا يوجد' || x.risk.length < 6) return false;
+        return true;
+    });
 
     const at = new Date().toISOString();
     const pack = { at, sources: read, items, ms, model: env.MODEL || M };
