@@ -417,17 +417,99 @@
         return out;
     }
 
-    function homeHTML() {
-        var cards = STAFF.map(function (s) {
+    /* ------------------------------------------------ مشهد المكتب 3D */
+
+    var OFFICE_POS = {
+        s1: [-6.4, -3.1], s4: [-3.2, -3.1], s5: [0, -3.1], s7: [3.2, -3.1], s2: [6.4, -3.1],
+        s3: [-6.4, 1.4], s6: [-3.2, 1.4], s8: [0, 1.4], s9: [3.2, 1.4], s10: [6.4, 1.4]
+    };
+
+    var SHORT_STATE = { free: 'متاح', busy: 'مشتغل', wait: 'بانتظار', away: 'استراحة' };
+
+    function officeOn() {
+        return !!(window.HQOffice && window.HQOffice.available && window.HQOffice.available());
+    }
+
+    function shirtHex(c) {
+        var n = parseInt(String(c || '').replace('#', ''), 16);
+        return isNaN(n) ? 0x3f7f6b : n;
+    }
+
+    function officeAgents() {
+        return STAFF.map(function (s) {
             var p = plateFor(s);
-            return '<button type="button" class="card-btn" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
-                '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task) : '') + '</span>' + tag(s.state) + '</button>';
+            var pos = OFFICE_POS[s.id] || [0, 0];
+            return {
+                id: s.id,
+                name: s.short,
+                x: pos[0],
+                z: pos[1],
+                shirt: shirtHex(s.look && s.look.shirt),
+                status: { label: SHORT_STATE[p.cls] || p.label, tone: p.cls }
+            };
+        });
+    }
+
+    function officeChat(id) {
+        if (window.HQChat && window.HQChat.open) window.HQChat.open(id);
+    }
+
+    function officeStageHTML(legacy) {
+        var c = counts();
+        var rows = STAFF.map(function (s) {
+            var p = plateFor(s);
+            return '<div class="o3d-row' + (state.selected === s.id ? ' is-sel' : '') + '">' +
+                '<button type="button" class="o3d-who" data-act="ofocus" data-id="' + s.id + '">' +
+                '<span class="o3d-dot ' + p.cls + '"></span>' +
+                '<span class="o3d-nm">' + esc(s.short) + '</span>' +
+                '<span class="o3d-st">' + esc(p.label) + '</span></button>' +
+                '<button type="button" class="o3d-chat" data-act="ochat" data-id="' + s.id + '" aria-label="حوار مع ' + esc(s.short) + '">حوار</button>' +
+                '</div>';
         }).join('');
+        return '<div class="o3d">' +
+            '<div class="o3d-head"><div><b>مقر تَدَبُّر</b><span>طابق العمل · اضغط على أي وكيل باش تحل الحوار معاه</span></div>' +
+            '<span class="o3d-live"><i></i>حي</span></div>' +
+            '<div class="o3d-body">' +
+            '<div class="o3d-canvas" id="o3d-canvas"></div>' +
+            '<aside class="o3d-side" aria-label="وكلاء المقر"><h3>الوكلاء <span>' + STAFF.length + '</span></h3>' + rows + '</aside>' +
+            '</div>' +
+            '<div class="o3d-foot">' +
+            '<div class="o3d-stats"><span>مفتوح <b>' + c.open + '</b></span><span>متأخر <b>' + c.late + '</b></span>' +
+            '<span>بانتظار المراجعة <b>' + c.wait + '</b></span><span>مقبول <b>' + c.done + '</b></span></div>' +
+            '<div class="o3d-ctl"><button type="button" data-act="ozoom" data-z="1" aria-label="تكبير">+</button>' +
+            '<button type="button" data-act="ozoom" data-z="-1" aria-label="تصغير">−</button>' +
+            '<button type="button" data-act="oreset" aria-label="رجّع الكاميرا">⟲</button></div>' +
+            '</div>' +
+            '<div class="o3d-fallback" id="o3d-fallback" hidden>' + legacy + '</div>' +
+            '</div>';
+    }
 
-        var callout = '<div class="callout"><strong>الموظفون شخصيات تنظيمية، لا وكلاء</strong>' +
-            '<p>كل تغيير في حالة التكليف يسجّله المدير بيده هنا، والمقر لا ينفذ أي عمل في المنصة. ما يظهر في السجل هو ما حدث فقط.</p></div>';
+    function mountOffice() {
+        var host = document.getElementById('o3d-canvas');
+        if (!host || !officeOn()) return;
+        var fb = document.getElementById('o3d-fallback');
+        var ok = false;
+        try {
+            ok = window.HQOffice.mount(host, {
+                agents: officeAgents(),
+                onSelect: function (id) { officeChat(id); }
+            });
+        } catch (e) { ok = false; }
+        if (!ok) {
+            /* المشهد ثلاثي الأبعاد ما قدرش يتحمّل: المقر كيرجع للطريق القديم كامل */
+            try { window.HQOffice.destroy(); } catch (e) {}
+            host.hidden = true;
+            host.style.display = 'none';
+            if (fb) {
+                fb.hidden = false;
+                fb.querySelectorAll('.only-narrow').forEach(function (el) { el.classList.remove('only-narrow'); });
+                if (window.HQScene) fb.querySelectorAll('.plate').forEach(function () {});
+            }
+        }
+    }
 
-        var stageBlock = '<h2 class="group">المقر</h2>' +
+    function legacyStageHTML() {
+        return '<h2 class="group">المقر</h2>' +
             '<div class="floors" role="tablist" aria-label="أقسام المقر">' +
             (narrow() ? window.HQScene.mobileZones : window.HQScene.ZONES).map(function (z) {
                 return '<button type="button" role="tab" class="floor-tab" aria-selected="' + (state.focus === z.key) + '" data-act="focus" data-f="' + z.key + '">' + esc(z.label) + '</button>';
@@ -439,6 +521,21 @@
             (narrow() ? '' : '<p class="hint">اسحب لتحريك المقر، واضغط على أي لافتة أو شخصية لتفتح بطاقتها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p>') +
             '</div>' +
             (narrow() ? '<p class="hint hint-out">اسحب بإصبعك للتنقل، وكبّر بإصبعين. اضغط على أي لافتة لتفتح بطاقة صاحبها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p>' : '');
+
+    }
+
+    function homeHTML() {
+        var cards = STAFF.map(function (s) {
+            var p = plateFor(s);
+            return '<button type="button" class="card-btn" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
+                '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task) : '') + '</span>' + tag(s.state) + '</button>';
+        }).join('');
+
+        var callout = '<div class="callout"><strong>الوكلاء كيخدمو فعلاً</strong>' +
+            '<p>كل وكيل من العشرة عندو دور مكتوب، وكينفّذ التكليف اللي كتعطيه ليه ويرجع تسليم بالنتيجة. القرار الأخير — القبول ولا الإرجاع — كيبقى بيدك، والسجل كيسجّل غير اللي وقع.</p></div>';
+
+        var legacyStage = legacyStageHTML();
+        var stageBlock = officeOn() ? officeStageHTML(legacyStage) : legacyStage;
 
         /* على الهاتف: المشهد أولاً حتى يظهر بلا سكرول، والملاحظة بعده */
         return (narrow() ? stageBlock + callout : callout + stageBlock) +
@@ -480,7 +577,8 @@
             : '';
 
         var form = isStaff
-            ? '<h3 class="sub">كلفه بمهمة</h3><div class="form">' +
+            ? '<div class="row-btns" style="margin:4px 0 10px"><button type="button" class="btn secondary" data-act="ochat" data-id="' + s.id + '">حوار مع الوكيل</button></div>' +
+              '<h3 class="sub">كلفه بمهمة</h3><div class="form">' +
               '<label class="field"><span>عنوان التكليف</span><input type="text" data-draft="title" value="' + esc(state.draft.title) + '" placeholder="مثال: مراجعة أسماء لوائح القسم الثاني"></label>' +
               '<label class="field"><span>المطلوب</span><textarea rows="3" data-draft="brief" placeholder="ما المطلوب بالضبط؟">' + esc(state.draft.brief) + '</textarea></label>' +
               '<label class="field"><span>المخرجات</span><textarea rows="2" data-draft="outputs" placeholder="ما الذي يجب أن يصل؟">' + esc(state.draft.outputs) + '</textarea></label>' +
@@ -1142,8 +1240,11 @@
             '<div class="wrap">' +
             (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
-            '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات والنقل والتبادل واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
+            '<footer>الوكلاء كينفّذو التكليفات عبر الـWorker ويرجعو التسليم، والحوار معاهم كيتحفظ. التكليفات وحالاتها محفوظة في هذا المتصفح. لا كتابة على منصة تَدَبُّر من هنا.</footer>' +
             '</div>';
+
+        try { document.body.classList.toggle('hq-dark', view === 'home' && officeOn()); } catch (e) {}
+        if (view === 'home') mountOffice();
 
         /* التبويبات: سطر واحد يتمرّر — نجرّ التبويب الحالي للمرأى */
         (function () {
@@ -1250,6 +1351,18 @@
     function act(name, el) {
         var id = el.getAttribute('data-id');
         if (name === 'signin') { signIn(); return; }
+        if (name === 'ofocus') {
+            state.selected = id;
+            if (window.HQOffice && window.HQOffice.focus) window.HQOffice.focus(id);
+            document.querySelectorAll('.o3d-row').forEach(function (row) {
+                var b = row.querySelector('[data-act="ofocus"]');
+                row.classList.toggle('is-sel', !!(b && b.getAttribute('data-id') === id));
+            });
+            return;
+        }
+        if (name === 'ochat') { officeChat(id); return; }
+        if (name === 'ozoom') { if (window.HQOffice && window.HQOffice.zoomBy) window.HQOffice.zoomBy(el.getAttribute('data-z') === '1' ? 1 : -1); return; }
+        if (name === 'oreset') { if (window.HQOffice && window.HQOffice.reset) window.HQOffice.reset(); return; }
         if (name === 'resume') { resumeSignIn(); return; }
         if (name === 'retry-ai') { var retry=find(id); if(retry && retry.ai && retry.ai.state==='error'){ retry.ai={state:'retry'};persist();render(); } return; }
         if (name === 'signout') { signOutUser(); return; }

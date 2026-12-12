@@ -1,6 +1,6 @@
 /* مقر تَدَبُّر الافتراضي — عامل خدمة: تخزين محلي كامل، والموقع كله ملفات ثابتة.
    الاستراتيجية: الشبكة أولاً (باش أي تحديث يبان فالحين)، والكاش بديل ملي ما كاينش الإنترنت. */
-var CACHE = 'tadabbur-hq-v6';
+var CACHE = 'tadabbur-hq-v7';
 var ASSETS = [
     './',
     './index.html',
@@ -9,6 +9,8 @@ var ASSETS = [
     './assets/app.js',
     './assets/ai-bridge.js',
     './assets/scene3d.js',
+    './assets/vendor/three.min.js',
+    './assets/office3d.js',
     './assets/vendor/firebase-app-compat.js',
     './assets/vendor/firebase-auth-compat.js',
     './assets/logo.webp',

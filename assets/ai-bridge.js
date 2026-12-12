@@ -806,7 +806,7 @@
 
     var uiOn = false;
 
-    function openChat() {
+    function openChat(initialId) {
         if (!authed() || document.getElementById('hq-agent-chat') || liveMeeting) return;
         var staff=window.HQ.staff;
         var box=document.createElement('dialog'); box.id='hq-agent-chat'; box.dir='rtl';
@@ -814,7 +814,8 @@
         box.innerHTML='<header style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:19px">حوار مع وكيل</strong><button type="button" class="btn secondary" data-close-chat>سدّ</button></header><label class="field"><span>اختار الوكيل</span><select aria-label="الوكيل"></select></label><div role="log" aria-label="الحوار" style="height:34dvh;overflow:auto;background:#f3f8f4;padding:9px;border-radius:10px"></div><form><label class="field"><span>مداخلتك</span><textarea required rows="2" maxlength="1600" placeholder="ناقش فكرة أو تابع الطلب السابق"></textarea></label><button class="btn" type="submit">صيفط للوكيل</button><p role="status" style="margin:5px 0 0"></p></form>';
         var sel=box.querySelector('select'), log=box.querySelector('[role=log]'), msg=box.querySelector('textarea'), status=box.querySelector('[role=status]'), send=box.querySelector('[type=submit]');
         staff.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.title;sel.appendChild(o);});
-        var summary=staff.find(function(s){return s.id==='s4';}); if(summary)sel.value=summary.id;
+        var want=initialId&&staff.some(function(s){return s.id===initialId;})?initialId:'s4';
+        sel.value=want;
         var epoch=0, drafts=Object.create(null);
         function paint(thread) {
             log.replaceChildren();
@@ -845,6 +846,7 @@
         document.body.appendChild(box);box.showModal();request('GET');
     }
 
+    window.HQChat = { open: function (id) { openChat(id); } };
     document.addEventListener('click',function(e){if(e.target.closest('[data-hq-chat]'))openChat();});
 
     function mountUI() {
