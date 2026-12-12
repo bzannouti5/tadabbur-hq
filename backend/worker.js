@@ -249,6 +249,43 @@ async function pushAll(env, payload) {
     return out;
 }
 
+
+/* ============================ الصوت: تحويل الكلام لنص + اجتماع الوكلاء ============================ */
+
+const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
+const STT_PROMPT = 'تكليف في مقر تعليمي، التربية الإسلامية، المغرب، بالعربية والدارجة.';
+
+function b64FromBytes(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+}
+
+async function transcribe(env, bytes, lang) {
+    const model = env.STT_MODEL || STT_MODEL;
+    const audio = b64FromBytes(bytes);
+    const opts = {
+        audio,
+        language: lang || 'ar',
+        vad_filter: true,
+        initial_prompt: STT_PROMPT
+    };
+    let out;
+    try {
+        out = await env.AI.run(model, opts);
+    } catch (e) {
+        try {
+            out = await env.AI.run(model, { audio: Array.from(bytes), language: lang || 'ar' });
+        } catch (e2) {
+            return { ok: false, error: 'stt_failed', message: '' + e2 };
+        }
+    }
+    return { ok: true, text: String((out && out.text) || '').trim(), model };
+}
+
 export default {
     async scheduled(event, env, ctx) {
         ctx.waitUntil(recruit(env));
@@ -331,6 +368,80 @@ export default {
         if (u.pathname === '/task') {
             const v = await e.HQ_KV.get('task:' + u.searchParams.get('id'));
             return v ? J({ ok: true, task: JSON.parse(v) }) : J({ ok: false, error: 'not_found' }, 404);
+        }
+
+        if (r.method === 'POST' && u.pathname === '/transcribe') {
+            const buf = await r.arrayBuffer();
+            if (!buf || buf.byteLength < 400) return J({ ok: false, error: 'audio_too_short' }, 400);
+            if (buf.byteLength > 20 * 1024 * 1024) return J({ ok: false, error: 'audio_too_big' }, 413);
+            const res = await transcribe(e, new Uint8Array(buf), u.searchParams.get('lang') || 'ar');
+            return J(res, res.ok ? 200 : 502);
+        }
+
+        if (r.method === 'POST' && u.pathname === '/meeting') {
+            const b = await r.json();
+            const ids = (Array.isArray(b.agentIds) ? b.agentIds : []).filter((id) => A[id]).slice(0, 10);
+            if (!ids.length) return J({ ok: false, error: 'no_agents', agents: Object.keys(A) }, 400);
+            if (!b.title) return J({ ok: false, error: 'title_required' }, 400);
+
+            const msg = [
+                'اجتماع فريق — التكليف: ' + b.title,
+                b.brief ? 'التفاصيل: ' + b.brief : '',
+                '',
+                'أعد الإجابة بهذا الشكل بالضبط بلا أي نص قبله أو بعده:',
+                '===DELIVERY===', '<موقفك من التكليف من زاوية تخصصك في سطرين>',
+                '===BODY===', '<مساهمتك العملية بصيغة Markdown>',
+                '===NOTES===', '<تنبيه أو نقص في كل سطر، أو اتركه فارغاً>'
+            ].filter(Boolean).join('\n');
+
+            const results = [];
+            for (let i = 0; i < ids.length; i += 4) {
+                const batch = ids.slice(i, i + 4);
+                const part = await Promise.all(batch.map(async (id) => {
+                    try {
+                        const out = await runAgent(e, id, A[id], msg);
+                        const q = sections(out.raw);
+                        return {
+                            agent: id,
+                            agentTitle: A[id].title,
+                            delivery: (q && q.delivery) || out.raw.split('\n')[0].slice(0, 180),
+                            body: (q && q.body) || out.raw,
+                            notes: (q && q.notes) || [],
+                            ms: out.ms
+                        };
+                    } catch (x) {
+                        return { agent: id, agentTitle: A[id].title, error: '' + x };
+                    }
+                }));
+                results.push.apply(results, part);
+            }
+
+            const rec = {
+                id: 'm-' + Date.now().toString(36),
+                at: new Date().toISOString(),
+                title: b.title,
+                brief: String(b.brief || '').slice(0, 2000),
+                assignmentId: b.assignmentId || '',
+                agents: ids,
+                results,
+                model: e.MODEL || M
+            };
+            try {
+                await e.HQ_KV.put('meeting:' + rec.id, JSON.stringify(rec), { expirationTtl: 10368000 });
+                await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({
+                    id: rec.id, at: rec.at, agent: 'meeting', agentTitle: 'اجتماع (' + ids.length + ' وكلاء)',
+                    title: rec.title, delivery: results.filter((x) => !x.error).length + ' من ' + ids.length + ' ردّوا'
+                }), { expirationTtl: 10368000 });
+            } catch (x) {}
+            try {
+                await pushAll(e, { title: 'اجتماع الوكلاء: ' + rec.title, body: results.filter((x) => !x.error).length + ' من ' + ids.length + ' ردّوا', taskId: rec.id });
+            } catch (x) {}
+            return J({ ok: true, meeting: rec });
+        }
+
+        if (u.pathname === '/meeting') {
+            const v = await e.HQ_KV.get('meeting:' + u.searchParams.get('id'));
+            return v ? J({ ok: true, meeting: JSON.parse(v) }) : J({ ok: false, error: 'not_found' }, 404);
         }
 
         if (u.pathname === '/vapid-public') {
