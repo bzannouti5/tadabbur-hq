@@ -65,6 +65,21 @@
     var KEY_A = 'tadabbur.hq.assignments.v2';
     var KEY_L = 'tadabbur.hq.log.v2';
 
+    /* ------------------------------------------------ الحساب (Firebase Auth) */
+    /* نفس مشروع Firebase ديال منصة تَدَبُّر، باش نفس حساب Google يخدم فبجوج.
+       الكونفيغ عمومي بحال اللي فـ js/firebase_config.js فموقع المنصة. */
+    var FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyBRLwTqKPK-ce1d6e0Ke_ZURCZoIpN1TkE',
+        authDomain: 'tadabbur-platform.firebaseapp.com',
+        projectId: 'tadabbur-platform',
+        storageBucket: 'tadabbur-platform.firebasestorage.app',
+        messagingSenderId: '117460517014',
+        appId: '1:117460517014:web:581965beab1b4670df02b7'
+    };
+    /* allowlist: نفس حساب المدير المعتمد فالمنصة (ADMIN_EMAILS فـ auth_trial_module.js) */
+    var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com'];
+    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', auth: null };
+
     /* --------------------------------------------- قياس الشاشة والكاميرا */
     /* أبعاد الغرفة بعد الإسقاط (نفس زوايا الكاميرا في style.css) */
     var CAM_A = 34 * Math.PI / 180, CAM_C = Math.cos(CAM_A), CAM_S = Math.sin(CAM_A), CAM_K = Math.cos(56 * Math.PI / 180);
@@ -816,7 +831,130 @@
 
     /* ------------------------------------------------------------- العرض */
 
+    /* ------------------------------------------------------ بوابة الحساب */
+
+    function emailOf(u) {
+        if (!u) return '';
+        var em = u.email || '';
+        if (!em && u.providerData && u.providerData[0]) em = u.providerData[0].email || '';
+        return String(em).toLowerCase().trim();
+    }
+    function allowed(u) { return !!u && DIRECTOR_EMAILS.indexOf(emailOf(u)) >= 0 && u.emailVerified === true; }
+
+    function authMsg(code, err) {
+        var m = {
+            'auth/unauthorized-domain': 'هاد النطاق ماشي مسموح فمشروع Firebase ديال المنصة. خاص المدير يزيده فـ Firebase Console ← Authentication ← Settings ← Authorized domains.',
+            'auth/popup-blocked': 'المتصفح منع نافذة الدخول. عاود جرّب من زر «الدخول بحساب Google».',
+            'auth/popup-closed-by-user': 'تسدّت نافذة الدخول قبل ما تكمل.',
+            'auth/cancelled-popup-request': 'تسنّى شوية وعاود.',
+            'auth/network-request-failed': 'ما كاينش اتصال بالإنترنت دابا.',
+            'auth/operation-not-allowed': 'الدخول بـGoogle ماشي مفعّل فهاد المشروع.',
+            'auth/internal-error': 'خطأ داخلي من خدمة الدخول. عاود جرّب.'
+        };
+        return m[code] || ('تعذّر الدخول: ' + (code || (err && err.message) || 'خطأ غير معروف'));
+    }
+
+    function gateHTML(inner) {
+        return '<div class="gate"><div class="gatecard">' +
+            '<img class="gatelogo" src="assets/logo.webp" alt="شعار منصة تَدَبُّر">' +
+            '<h1>مقر تَدَبُّر الافتراضي</h1>' +
+            '<p class="gatesub">منصة تَدَبُّر · نغم القيم واللسان التدبّري</p>' +
+            inner + '</div></div>';
+    }
+
+    function loginHTML() {
+        return gateHTML(
+            '<p class="gatenote">هاد المقر مخصص لحساب المدير ديال المنصة. سجّل بنفس حساب Google اللي كتخدم بيه فالمنصة، ماشي بحساب جديد.</p>' +
+            (AUTH.denied ? '<div class="gateerr">الحساب <b dir="ltr">' + esc(AUTH.denied) + '</b> ما عندوش صلاحية الدخول للمقر.</div>' : '') +
+            (AUTH.err ? '<div class="gateerr">' + esc(AUTH.err) + '</div>' : '') +
+            '<button type="button" class="gbtn" data-act="signin"' + (AUTH.busy ? ' disabled' : '') + '>' +
+            '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.7c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.4-4.1 6.4-10.1 6.4-17.6z"/><path fill="#FBBC05" d="M10.4 28.7a14.5 14.5 0 0 1 0-9.4l-7.8-6.1a24 24 0 0 0 0 21.6l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.6-5.9c-2 1.4-4.8 2.4-8.2 2.4-6.4 0-11.7-3.7-13.6-8.9l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>' +
+            (AUTH.busy ? 'جاري الدخول…' : 'الدخول بحساب Google') +
+            '</button>' +
+            '<p class="gatefoot">الحساب المسموح: <b dir="ltr">' + esc(DIRECTOR_EMAILS.join(' · ')) + '</b></p>'
+        );
+    }
+
+    function signIn() {
+        var auth = AUTH.auth;
+        if (!auth) { AUTH.err = 'وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة والإنترنت خدام.'; render(); return; }
+        AUTH.busy = true; AUTH.err = ''; AUTH.denied = ''; render();
+        var prov;
+        try { prov = new window.firebase.auth.GoogleAuthProvider(); }
+        catch (e) { AUTH.busy = false; AUTH.err = 'تعذّر تجهيز الدخول: ' + e.message; render(); return; }
+        auth.signInWithPopup(prov).then(function () {
+            /* onAuthStateChanged هو اللي كيكمل */
+        }).catch(function (err) {
+            var code = (err && err.code) || '';
+            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+                try { auth.signInWithRedirect(prov); return; } catch (e) {}
+            }
+            AUTH.busy = false;
+            AUTH.err = authMsg(code, err);
+            render();
+        });
+    }
+
+    function signOutUser() {
+        AUTH.denied = '';
+        AUTH.err = '';
+        try { if (AUTH.auth) AUTH.auth.signOut(); } catch (e) {}
+    }
+
+    /* جسر الوكلاء (ai-bridge.js) كيخدم غير على window.HQ — كنعطيوه غير للحساب المسموح */
+    function syncHQ() {
+        /* بطاقة الاقتراحات وشارة الوكيل كيجيو من ai-bridge.js: كنخفيوهم قبل الدخول */
+        try { document.documentElement.classList.toggle('hq-authed', !!(AUTH.user && allowed(AUTH.user))); } catch (e) {}
+        if (AUTH.user && allowed(AUTH.user)) {
+            window.HQ = {
+                get assignments() { return assignments; },
+                persist: persist, record: record, render: render, staff: STAFF, nowISO: nowISO
+            };
+        } else {
+            try { window.HQ = null; } catch (e) {}
+        }
+    }
+
+    function authBoot() {
+        var fb = window.firebase;
+        if (!fb || !fb.initializeApp) {
+            AUTH.ready = true;
+            AUTH.err = 'وحدة الدخول ما تحمّلاتش (غالباً أول زيارة بلا إنترنت). عاود حلّ الصفحة والإنترنت خدام.';
+            render();
+            return;
+        }
+        try { if (!fb.apps.length) fb.initializeApp(FIREBASE_CONFIG); } catch (e) {}
+        var auth;
+        try { auth = fb.auth(); }
+        catch (e) { AUTH.ready = true; AUTH.err = 'تعذّر تشغيل الدخول: ' + e.message; render(); return; }
+        AUTH.auth = auth;
+        /* الجلسة كتبقى محفوظة فهاد الجهاز: ما كيعاودش يسجّل فكل مرة */
+        try { auth.setPersistence(fb.auth.Auth.Persistence.LOCAL); } catch (e) {}
+        auth.onAuthStateChanged(function (u) {
+            AUTH.ready = true;
+            AUTH.busy = false;
+            AUTH.user = u || null;
+            if (u && !allowed(u)) {
+                AUTH.denied = emailOf(u);
+                AUTH.user = null;
+                try { auth.signOut(); } catch (e) {}
+            }
+            if (u && allowed(u)) { AUTH.denied = ''; AUTH.err = ''; }
+            syncHQ();
+            route();
+        });
+        try { auth.getRedirectResult().catch(function () {}); } catch (e) {}
+    }
+
     function render() {
+        var app = document.getElementById('app');
+        if (!AUTH.ready) { app.innerHTML = gateHTML('<p class="gatenote">كنشوفو الحساب…</p>'); return; }
+        if (!AUTH.user) { app.innerHTML = loginHTML(); return; }
+        if (!allowed(AUTH.user)) {
+            app.innerHTML = gateHTML('<p class="gatenote">هاد الحساب ما عندوش صلاحية الدخول للمقر.</p>' +
+                '<button type="button" class="gbtn" data-act="signout">تسجيل الخروج</button>');
+            return;
+        }
         var c = counts();
         var view = state.view;
         var body = view === 'tasks' ? tasksHTML() : view === 'board' ? boardHTML() : view === 'log' ? logHTML() : view === 'meeting' ? meetingHTML() : homeHTML();
@@ -833,7 +971,9 @@
             '<div class="titles"><h1>المقر الإداري الافتراضي</h1>' +
             '<p class="sub">منصة تَدَبُّر · نغم القيم واللسان التدبّري</p></div>' +
             '<div class="facts"><span class="fchip">مفتوح: ' + c.open + '</span>' +
-            '<span class="fchip wait">بانتظار قرارك: ' + c.wait + '</span></div>' +
+            '<span class="fchip wait">بانتظار قرارك: ' + c.wait + '</span>' +
+            '<span class="fchip me" dir="ltr" title="الحساب المتصل">' + esc(emailOf(AUTH.user)) + '</span>' +
+            '<button type="button" class="fchip out" data-act="signout">خروج</button></div>' +
             '</div>' +
             '<nav class="tabs" aria-label="أقسام المقر">' + nav + '</nav>' +
             '</div></header>' +
@@ -947,6 +1087,8 @@
 
     function act(name, el) {
         var id = el.getAttribute('data-id');
+        if (name === 'signin') { signIn(); return; }
+        if (name === 'signout') { signOutUser(); return; }
         if (name !== 'assign' && name !== 'assign-direct') { state.error = ''; }
         if (name !== 'assign-direct') { state.msg = ''; }
 
@@ -1191,11 +1333,8 @@
         var mf = /[?&]f=([0-3])/.exec(location.search);
         if (mf) state.floor = parseInt(mf[1], 10);
     } catch (e) {}
-    window.HQ = {
-        get assignments() { return assignments; },
-        persist: persist, record: record, render: render, staff: STAFF, nowISO: nowISO
-    };
+    syncHQ();
 
-    route();
     startMotion();
+    authBoot();
 })();
