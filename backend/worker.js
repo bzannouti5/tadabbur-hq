@@ -46,6 +46,14 @@ function cut(t) {
     return null;
 }
 
+function rawText(o) {
+    if (!o) return '';
+    if (typeof o === 'string') return o;
+    if (typeof o.response === 'string') return o.response;
+    if (o.response && typeof o.response === 'object') return JSON.stringify(o.response);
+    return JSON.stringify(o);
+}
+
 async function runAgent(env, agentId, g, userMsg) {
     const t0 = Date.now();
     const o = await env.AI.run(env.MODEL || M, {
@@ -53,7 +61,7 @@ async function runAgent(env, agentId, g, userMsg) {
         max_tokens: 900,
         temperature: 0.35
     });
-    return { raw: (o.response || '').trim(), ms: Date.now() - t0 };
+    return { raw: rawText(o).trim(), ms: Date.now() - t0 };
 }
 
 /* وكيل التوظيف: كيقرا صفحات رسمية، كيستخرج مرشحين، وكيسجلهم في KV. */
