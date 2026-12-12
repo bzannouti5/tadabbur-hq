@@ -1,7 +1,15 @@
 /* tadabbur-hq-api — وكلاء مقر تَدَبُّر. Cloudflare Worker + Workers AI + KV.
    تعريف الوكلاء (العنوان + الـprompt) في KV تحت المفتاح `agents` (المرجع: agents.json).
-   GET /health | POST /task | GET /log | GET /task?id=
-   v2: تحليل JSON متسامح (أسطر جديدة داخل النصوص) حتى لا يظهر JSON خام في التسليم. */
+
+   GET  /health              فحص + قائمة الوكلاء
+   POST /task                تنفيذ تكليف عند وكيل
+   GET  /log                 آخر التسليمات
+   GET  /task?id=            تكليف مخزَّن
+   GET  /proposals           اقتراحات وكيل التوظيف + قرارات المالك
+   POST /decision            {id, decision:'approve'|'reject'}
+   POST /recruit             تشغيل وكيل التوظيف الآن (نفس ما كيدير الـcron اليومي)
+
+   v3: تحليل JSON متسامح + وكيل التوظيف اليومي. */
 
 const M = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const H = {
@@ -10,6 +18,14 @@ const H = {
     'Access-Control-Allow-Headers': 'content-type,x-hq-key',
     'Access-Control-Max-Age': '86400'
 };
+
+/* المصادر اللي كيقراها وكيل التوظيف كل نهار (صفحات رسمية للمزوّدين). */
+const SOURCES = [
+    'https://groq.com/pricing',
+    'https://cerebras.ai/pricing',
+    'https://ai.google.dev/gemini-api/docs/rate-limits',
+    'https://console.groq.com/docs/rate-limits'
+];
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), {
     status: s,
@@ -30,7 +46,73 @@ function cut(t) {
     return null;
 }
 
+async function runAgent(env, agentId, g, userMsg) {
+    const t0 = Date.now();
+    const o = await env.AI.run(env.MODEL || M, {
+        messages: [{ role: 'system', content: g.prompt }, { role: 'user', content: userMsg }],
+        max_tokens: 900,
+        temperature: 0.35
+    });
+    return { raw: (o.response || '').trim(), ms: Date.now() - t0 };
+}
+
+/* وكيل التوظيف: كيقرا صفحات رسمية، كيستخرج مرشحين، وكيسجلهم في KV. */
+async function recruit(env) {
+    const rejected = JSON.parse((await env.HQ_KV.get('rejected')) || '[]');
+    let corpus = '';
+    const read = [];
+    for (const u of SOURCES) {
+        try {
+            const r = await fetch(u, { headers: { 'user-agent': 'tadabbur-hq-recruiter/1.0' } });
+            const t = (await r.text())
+                .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ');
+            corpus += '\n\n### المصدر: ' + u + '\n' + t.slice(0, 5000);
+            read.push(u);
+        } catch (e) {}
+    }
+    const sys = [
+        'أنت «مسؤول التوظيف» فمقر تَدَبُّر. مهمتك تقترح على المدير خدمات وموديلات AI مجانية يزيد بها الفريق.',
+        'قواعد صارمة:',
+        '- اقترح فقط ما يظهر فالمصادر المرفقة. ما تخترعش أسعاراً ولا حدوداً ولا أسماء.',
+        '- ما تقترحش شي حاجة كتحتاج كارط بنكية.',
+        '- ما تعاودش تقترح شي حاجة موجودة فقائمة المرفوض.',
+        '- إلا ما لقيت حتى جديد، أعد {"items":[]} بلا زيادة.',
+        '- كل مرشح: علاش كيصلح لمقر تعليمي عربي، شحال مجاني بالأرقام من المصدر، وواش كيدعم العربية.',
+        'أعد JSON فقط: {"items":[{"name":"","why":"","free":"","needs_card":false,"arabic":"","url":"","risk":""}]}'
+    ].join('\n');
+    const user = 'المرفوض سابقاً: ' + (rejected.length ? rejected.join(' | ') : 'لا شيء') +
+        '\nالمصادر:' + corpus + '\n\nاقترح من 0 إلى 4 مرشحين. أعد JSON فقط.';
+
+    const { raw, ms } = await runAgent(env, 'recruiter', { prompt: sys }, user);
+    const q = cut(raw);
+    const items = (q && Array.isArray(q.items) ? q.items : []).slice(0, 4).map((x, i) => ({
+        id: 'p-' + Date.now().toString(36) + '-' + i,
+        name: String(x.name || '').slice(0, 80),
+        why: String(x.why || '').slice(0, 400),
+        free: String(x.free || '').slice(0, 200),
+        needs_card: !!x.needs_card,
+        arabic: String(x.arabic || '').slice(0, 120),
+        url: String(x.url || '').slice(0, 200),
+        risk: String(x.risk || '').slice(0, 200),
+        verified: 'source_only',
+        status: 'pending'
+    })).filter((x) => x.name && !x.needs_card);
+
+    const at = new Date().toISOString();
+    const pack = { at, sources: read, items, ms, model: env.MODEL || M };
+    await env.HQ_KV.put('proposals:latest', JSON.stringify(pack), { expirationTtl: 10368000 });
+    await env.HQ_KV.put('proposal:' + at, JSON.stringify(pack), { expirationTtl: 10368000 });
+    return pack;
+}
+
 export default {
+    async scheduled(event, env, ctx) {
+        ctx.waitUntil(recruit(env));
+    },
+
     async fetch(r, e) {
         if (r.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
         const u = new URL(r.url);
@@ -52,23 +134,14 @@ export default {
                 'أعد JSON فقط: {"delivery":"","body":"","notes":[]}'
             ].filter(Boolean).join('\n');
 
-            const t0 = Date.now();
-            let o;
-            try {
-                o = await e.AI.run(e.MODEL || M, {
-                    messages: [{ role: 'system', content: g.prompt }, { role: 'user', content: msg }],
-                    max_tokens: 900,
-                    temperature: 0.35
-                });
-            } catch (x) {
-                return J({ ok: false, error: 'ai_failed', message: '' + x }, 502);
-            }
+            let out;
+            try { out = await runAgent(e, b.agent, g, msg); }
+            catch (x) { return J({ ok: false, error: 'ai_failed', message: '' + x }, 502); }
 
-            const raw = (o.response || '').trim();
-            const q = cut(raw);
-            const body = (q && typeof q.body === 'string' && q.body.trim()) || raw;
+            const q = cut(out.raw);
+            const body = (q && typeof q.body === 'string' && q.body.trim()) || out.raw;
             const delivery = (q && typeof q.delivery === 'string' && q.delivery.trim())
-                || raw.split('\n')[0].replace(/^#+\s*/, '').slice(0, 200);
+                || out.raw.split('\n')[0].replace(/^#+\s*/, '').slice(0, 200);
 
             const rec = {
                 id: 't-' + Date.now().toString(36),
@@ -83,7 +156,7 @@ export default {
                 notes: (q && Array.isArray(q.notes)) ? q.notes : [],
                 parsed: !!q,
                 model: e.MODEL || M,
-                ms: Date.now() - t0
+                ms: out.ms
             };
             try {
                 await e.HQ_KV.put('task:' + rec.id, JSON.stringify(rec), { expirationTtl: 10368000 });
@@ -109,6 +182,35 @@ export default {
         if (u.pathname === '/task') {
             const v = await e.HQ_KV.get('task:' + u.searchParams.get('id'));
             return v ? J({ ok: true, task: JSON.parse(v) }) : J({ ok: false, error: 'not_found' }, 404);
+        }
+
+        if (u.pathname === '/proposals') {
+            const latest = JSON.parse((await e.HQ_KV.get('proposals:latest')) || 'null');
+            const decisions = JSON.parse((await e.HQ_KV.get('decisions')) || '{}');
+            return J({ ok: true, latest, decisions });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/recruit') {
+            try { return J({ ok: true, pack: await recruit(e) }); }
+            catch (x) { return J({ ok: false, error: 'recruit_failed', message: '' + x }, 502); }
+        }
+
+        if (r.method === 'POST' && u.pathname === '/decision') {
+            const b = await r.json();
+            const id = String(b.id || '');
+            const decision = b.decision === 'approve' ? 'approve' : 'reject';
+            const latest = JSON.parse((await e.HQ_KV.get('proposals:latest')) || 'null');
+            const item = latest && latest.items ? latest.items.find((x) => x.id === id) : null;
+            if (!item) return J({ ok: false, error: 'unknown_proposal' }, 404);
+            const decisions = JSON.parse((await e.HQ_KV.get('decisions')) || '{}');
+            decisions[id] = { decision, name: item.name, at: new Date().toISOString() };
+            await e.HQ_KV.put('decisions', JSON.stringify(decisions), { expirationTtl: 10368000 });
+            if (decision === 'reject') {
+                const rejected = JSON.parse((await e.HQ_KV.get('rejected')) || '[]');
+                if (!rejected.includes(item.name)) rejected.push(item.name);
+                await e.HQ_KV.put('rejected', JSON.stringify(rejected.slice(-100)), { expirationTtl: 10368000 });
+            }
+            return J({ ok: true, id, decision, name: item.name });
         }
 
         return J({ ok: false, error: 'not_found' }, 404);
