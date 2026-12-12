@@ -1,0 +1,10 @@
+{
+  // نشر الـWorker من المستودع: wrangler deploy --config backend/wrangler.jsonc
+  "name": "tadabbur-hq-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [
+    { "binding": "HQ_KV", "id": "5289737ee75841bf97d6da8fa0538aea" }
+  ]
+}
