@@ -393,9 +393,9 @@
         b.setAttribute('aria-label', b.title);
         b.hidden = !voiceAvailable();
         b.style.cssText = 'position:fixed;inset-inline-end:12px;bottom:72px;z-index:9999;width:52px;height:52px;' +
-            'border-radius:50%;border:1px solid #c9d4ce;background:#fff;color:#0b5c3a;font-size:22px;line-height:52px;' +
-            'box-shadow:0 6px 18px rgba(11,92,58,.18);cursor:pointer';
-        b.textContent = '🔊';
+            'border-radius:50%;border:1px solid #1f3a5e;background:#0e1c30;color:#cfe0f6;display:grid;place-items:center;' +
+            'box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';
+        b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
         b.addEventListener('click', function () {
             var t = lastDeliveryText();
             if (!t) { chip('ما كاين حتى تسليم نقراه', 'bad'); return; }
@@ -795,9 +795,9 @@
         b.id = 'hq-meet-btn';
         b.title = 'اجتماع الوكلاء';
         b.style.cssText = 'position:fixed;inset-inline-end:12px;bottom:132px;z-index:9999;width:52px;height:52px;' +
-            'border-radius:50%;border:1px solid #c9d4ce;background:#fff;color:#0b5c3a;font-size:20px;line-height:52px;' +
-            'box-shadow:0 6px 18px rgba(11,92,58,.18);cursor:pointer';
-        b.textContent = '👥';
+            'border-radius:50%;border:1px solid #1f3a5e;background:#0e1c30;color:#cfe0f6;display:grid;place-items:center;' +
+            'box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';
+        b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.5 19.5a4.6 4.6 0 0 1 5-4.3"/></svg>';
         b.addEventListener('click', meetingPanel);
         document.body.appendChild(b);
     }

@@ -13,11 +13,11 @@ window.HQOffice = (function () {
 
     var COLOR = {
         bg: 0x060b14,
-        floor: 0xbcc9dc,
-        floorEdge: 0x8d9bb0,
-        grid: 0xafbccf,
-        wall: 0xe4ebf5,
-        wallEdge: 0x18263c,
+        floor: 0x121d2e,
+        floorEdge: 0x0a1320,
+        grid: 0x24364f,
+        wall: 0x16243a,
+        wallEdge: 0x2b4463,
         desk: 0xeef3fa,
         deskEdge: 0xc6d0e0,
         metal: 0x2b3a52,
@@ -56,10 +56,10 @@ window.HQOffice = (function () {
         var desk = new T.Group();
         desk.position.set(x, 0, z);
         desk.scale.setScalar(1.15);
-        var shadow = new T.Mesh(new T.CircleGeometry(1.25, 24), new T.MeshBasicMaterial({ color: 0x0a1626, transparent: true, opacity: 0.16 }));
-        shadow.rotation.x = -Math.PI / 2;
-        shadow.position.set(0, 0.02, 0.2);
-        desk.add(shadow);
+        var pool = new T.Mesh(new T.CircleGeometry(1.45, 28), new T.MeshBasicMaterial({ color: 0x2a5c8f, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(0, 0.03, 0.25);
+        desk.add(pool);
         /* سطح المكتب */
         desk.add(box(2.0, 0.09, 1.0, COLOR.desk, { y: 0.74 }));
         /* حافة أفتح تحت السطح */
@@ -274,11 +274,11 @@ window.HQOffice = (function () {
         camera.lookAt(0, 0, 0);
         view.camera = camera;
 
-        scene.add(new T.HemisphereLight(0xdce8ff, 0x232c3e, 0.85));
-        var key = new T.DirectionalLight(0xffffff, 0.95);
+        scene.add(new T.HemisphereLight(0xcfe0ff, 0x111a26, 0.5));
+        var key = new T.DirectionalLight(0xffffff, 0.8);
         key.position.set(14, 24, 10);
         scene.add(key);
-        var fill = new T.DirectionalLight(0x9dc0ff, 0.45);
+        var fill = new T.DirectionalLight(0x7ea8e0, 0.3);
         fill.position.set(-16, 12, -14);
         scene.add(fill);
 
