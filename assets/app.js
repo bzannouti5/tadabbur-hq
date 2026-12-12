@@ -65,6 +65,52 @@
     var KEY_A = 'tadabbur.hq.assignments.v2';
     var KEY_L = 'tadabbur.hq.log.v2';
 
+    /* --------------------------------------------- قياس الشاشة والكاميرا */
+    /* أبعاد الغرفة بعد الإسقاط (نفس زوايا الكاميرا في style.css) */
+    var CAM_A = 34 * Math.PI / 180, CAM_C = Math.cos(CAM_A), CAM_S = Math.sin(CAM_A), CAM_K = Math.cos(56 * Math.PI / 180);
+    function projected() {
+        if (narrow() && window.HQScene.MOB) {
+            var M = window.HQScene.MOB;
+            var k = Math.cos(M.rx * Math.PI / 180);
+            return { w: M.w + 16, h: M.h * k + M.wallH * Math.sin(M.rx * Math.PI / 180) + 30 };
+        }
+        var R = window.HQScene.ROOM;
+        return { w: R.w * CAM_C + R.h * CAM_S + 60, h: (R.w * CAM_S + R.h * CAM_C) * CAM_K + 230 };
+    }
+    function narrow() { return window.innerWidth <= 820; }
+    function autoZoom() {
+        var st = document.getElementById('stage');
+        var pw = projected();
+        if (!narrow()) return 0.68;
+        var w = st ? st.clientWidth : window.innerWidth - 30;
+        /* نسخة الهاتف تعمر العرض: العرض هو القيد، لا الارتفاع */
+        var z = (w - 2) / pw.w;
+        return Math.max(0.3, Math.min(1.1, Math.round(z * 100) / 100));
+    }
+    /* أول ما يفتح المقر على الهاتف: أعلى المقر (الإدارة) وسط الشاشة */
+    function startPan() {
+        if (!narrow() || !window.HQScene.MOB) return { x: 0, y: 40 };
+        var M = window.HQScene.MOB;
+        var k = Math.cos(M.rx * Math.PI / 180);
+        return clampPan(0, Math.round((M.h / 2 - 300) * k * autoZoom()));
+    }
+    function effZoom() { return state.auto ? autoZoom() : state.zoom; }
+    function panLimits() {
+        var st = document.getElementById('stage');
+        var pw = projected();
+        var w = st ? st.clientWidth : window.innerWidth;
+        var h = st ? st.clientHeight : 420;
+        var z = effZoom();
+        return {
+            mx: Math.max(30, Math.min(900, (pw.w * z - w) / 2 + 60)),
+            my: Math.max(30, Math.min(700, (pw.h * z - h) / 2 + 60))
+        };
+    }
+    function clampPan(x, y) {
+        var L = panLimits();
+        return { x: Math.max(-L.mx, Math.min(L.mx, x)), y: Math.max(-L.my, Math.min(L.my, y)) };
+    }
+
     /* -------------------------------------------------------------- أدوات */
 
     function iso(offset) {
@@ -233,6 +279,7 @@
         focus: 'all',
         pan: { x: 0, y: 40 },
         zoom: 0.68,
+        auto: true,
         meetMode: '',
         meetStaff: 's1',
         micTarget: 'title',
@@ -301,15 +348,16 @@
     }
 
     function sceneHTML() {
-        var inner = window.HQScene.render({
-            staff: STAFF,
-            plate: plateHTML,
-            figure: avatar,
-            directorLook: DIRECTOR.look,
-            leadLook: LEAD.look
-        });
-        return '<div class="camera" style="--panx:' + state.pan.x + 'px;--pany:' + state.pan.y + 'px;--zoom:' + state.zoom + '">' +
-            '<div class="room" style="width:' + window.HQScene.ROOM.w + 'px;height:' + window.HQScene.ROOM.h + 'px">' + inner + '</div></div>';
+        var ctx = { staff: STAFF, plate: plateHTML, figure: avatar, directorLook: DIRECTOR.look, leadLook: LEAD.look };
+        var inner, room;
+        if (narrow() && window.HQScene.mobile) {
+            var m = window.HQScene.mobile(ctx);
+            inner = m.html; room = m.room;
+        } else {
+            inner = window.HQScene.render(ctx); room = window.HQScene.ROOM;
+        }
+        return '<div class="camera" style="--panx:' + state.pan.x + 'px;--pany:' + state.pan.y + 'px;--zoom:' + effZoom() + '">' +
+            '<div class="room" style="width:' + room.w + 'px;height:' + room.h + 'px">' + inner + '</div></div>';
     }
 
     function brandHTML() {
@@ -361,21 +409,26 @@
                 '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task) : '') + '</span>' + tag(s.state) + '</button>';
         }).join('');
 
-        return '<div class="callout"><strong>الموظفون شخصيات تنظيمية، لا وكلاء</strong>' +
-            '<p>كل تغيير في حالة التكليف يسجّله المدير بيده هنا، والمقر لا ينفذ أي عمل في المنصة. ما يظهر في السجل هو ما حدث فقط.</p></div>' +
+        var callout = '<div class="callout"><strong>الموظفون شخصيات تنظيمية، لا وكلاء</strong>' +
+            '<p>كل تغيير في حالة التكليف يسجّله المدير بيده هنا، والمقر لا ينفذ أي عمل في المنصة. ما يظهر في السجل هو ما حدث فقط.</p></div>';
 
-            '<h2 class="group">المقر</h2>' +
+        var stageBlock = '<h2 class="group">المقر</h2>' +
             '<div class="floors" role="tablist" aria-label="أقسام المقر">' +
-            window.HQScene.ZONES.map(function (z) {
+            (narrow() ? window.HQScene.mobileZones : window.HQScene.ZONES).map(function (z) {
                 return '<button type="button" role="tab" class="floor-tab" aria-selected="' + (state.focus === z.key) + '" data-act="focus" data-f="' + z.key + '">' + esc(z.label) + '</button>';
             }).join('') + '</div>' +
 
-            '<div class="stage only-wide" id="stage">' + sceneHTML() + brandHTML() +
+            '<div class="stage' + (narrow() ? ' portrait' : '') + '" id="stage">' + sceneHTML() + brandHTML() +
             '<div class="zoom"><button type="button" data-act="zoom" data-z="1" aria-label="تكبير">+</button>' +
             '<button type="button" data-act="zoom" data-z="-1" aria-label="تصغير">−</button></div>' +
-            '<p class="hint">اسحب لتحريك المقر، واضغط على أي لافتة أو شخصية لتفتح بطاقتها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p></div>' +
+            (narrow() ? '' : '<p class="hint">اسحب لتحريك المقر، واضغط على أي لافتة أو شخصية لتفتح بطاقتها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p>') +
+            '</div>' +
+            (narrow() ? '<p class="hint hint-out">اسحب بإصبعك للتنقل، وكبّر بإصبعين. اضغط على أي لافتة لتفتح بطاقة صاحبها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p>' : '');
+
+        /* على الهاتف: المشهد أولاً حتى يظهر بلا سكرول، والملاحظة بعده */
+        return (narrow() ? stageBlock + callout : callout + stageBlock) +
             mobileCards() +
-            '<p class="muted only-narrow">نسخة الهاتف: قائمة الموظفين بالحالة والمهمة، بلا مشهد ثلاثي الأبعاد.</p>' +
+            '<p class="muted only-narrow">نفس المقر كقائمة: الحالة والمهمة، وكل سطر يفتح بطاقة صاحبها.</p>' +
 
             '<div class="grid2">' + cards + '</div>' +
 
@@ -785,35 +838,94 @@
             '<nav class="tabs" aria-label="أقسام المقر">' + nav + '</nav>' +
             '</div></header>' +
             '<div class="wrap">' +
-            (view === 'home' ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
+            (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
             '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات والنقل والتبادل واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
             '</div>';
 
         var stage = document.getElementById('stage');
-        if (stage) attachDrag(stage);
+        if (stage) {
+            if (state.auto && !state._panned) { state.pan = startPan(); state._panned = true;
+                var cm = stage.querySelector('.camera');
+                if (cm) { cm.style.setProperty('--panx', state.pan.x + 'px'); cm.style.setProperty('--pany', state.pan.y + 'px'); cm.style.setProperty('--zoom', effZoom()); }
+            }
+            attachDrag(stage);
+        }
     }
 
     /* ------------------------------------------------------------ التفاعل */
 
     function attachDrag(stage) {
-        var dragging = false, sx = 0, sy = 0, px = 0, py = 0;
+        var pts = {}, mode = '', start = null;
+
+        function ids() { return Object.keys(pts); }
+        function dist() {
+            var k = ids(); if (k.length < 2) return 0;
+            var a = pts[k[0]], b = pts[k[1]];
+            return Math.hypot(a.x - b.x, a.y - b.y);
+        }
+        function cam() { return stage.querySelector('.camera'); }
+        function paint() {
+            var c = cam();
+            if (!c) return;
+            c.style.setProperty('--panx', state.pan.x + 'px');
+            c.style.setProperty('--pany', state.pan.y + 'px');
+            c.style.setProperty('--zoom', effZoom());
+        }
+
         stage.addEventListener('pointerdown', function (e) {
             if (e.target.closest('button')) return;
-            dragging = true; sx = e.clientX; sy = e.clientY; px = state.pan.x; py = state.pan.y;
+            pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+            var k = ids();
+            if (k.length === 1) {
+                mode = 'pan';
+                start = { x: e.clientX, y: e.clientY, px: state.pan.x, py: state.pan.y };
+            } else if (k.length === 2) {
+                mode = 'pinch';
+                start = { d: dist() || 1, z: effZoom() };
+            }
             if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
         });
+
         stage.addEventListener('pointermove', function (e) {
-            if (!dragging) return;
-            state.pan.x = Math.max(-620, Math.min(620, px + (e.clientX - sx)));
-            state.pan.y = Math.max(-460, Math.min(460, py + (e.clientY - sy)));
-            var cam = stage.querySelector('.camera');
-            if (cam) { cam.style.setProperty('--panx', state.pan.x + 'px'); cam.style.setProperty('--pany', state.pan.y + 'px'); }
+            if (!pts[e.pointerId]) return;
+            pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+            if (mode === 'pan' && ids().length === 1) {
+                state.pan = clampPan(start.px + (e.clientX - start.x), start.py + (e.clientY - start.y));
+                paint();
+            } else if (mode === 'pinch' && ids().length >= 2) {
+                var z = Math.max(0.18, Math.min(narrow() ? 1.25 : 1.6, Math.round(start.z * (dist() / start.d) * 100) / 100));
+                state.auto = false; state.zoom = z;
+                state.pan = clampPan(state.pan.x, state.pan.y);
+                paint();
+            }
         });
-        function stop() { dragging = false; }
-        stage.addEventListener('pointerup', stop);
-        stage.addEventListener('pointercancel', stop);
-        stage.addEventListener('pointerleave', stop);
+
+        function up(e) {
+            delete pts[e.pointerId];
+            var k = ids();
+            if (k.length === 0) { mode = ''; start = null; }
+            else if (k.length === 1) {
+                mode = 'pan';
+                start = { x: pts[k[0]].x, y: pts[k[0]].y, px: state.pan.x, py: state.pan.y };
+            }
+        }
+        stage.addEventListener('pointerup', up);
+        stage.addEventListener('pointercancel', up);
+        stage.addEventListener('lostpointercapture', up);
+
+        /* بعد تدوير الهاتف أو تغيير المقاس: أعد حساب الملاءمة إن لم يكبّر المدير بيده */
+        var rt = null;
+        window.addEventListener('resize', function () {
+            clearTimeout(rt);
+            rt = setTimeout(function () {
+                var s2 = document.getElementById('stage');
+                if (!s2) return;
+                if (state.auto) { state.pan = clampPan(0, narrow() ? 0 : 40); }
+                else { state.pan = clampPan(state.pan.x, state.pan.y); }
+                paint();
+            }, 220);
+        });
     }
 
     function find(id) {
@@ -829,19 +941,39 @@
         if (name === 'focus') {
             var f = el.getAttribute('data-f');
             state.focus = f;
-            var off = window.HQScene.focusOffset(f);
-            state.pan = { x: off.x, y: off.y }; state.zoom = off.zoom;
+            if (f === 'all') {
+                state.auto = true; state.zoom = 0.68;
+                state.pan = startPan();
+            } else if (narrow() && window.HQScene.mobileFocus) {
+                var om = window.HQScene.mobileFocus(f, Math.max(0.55, autoZoom()));
+                state.auto = false; state.pan = clampPan(om.x, om.y); state.zoom = om.zoom;
+            } else {
+                var off = window.HQScene.focusOffset(f);
+                state.auto = false; state.pan = { x: off.x, y: off.y }; state.zoom = off.zoom;
+            }
             render();
         }
         else if (name === 'meet-all') { state.meetMode = 'all'; state.selected = null; render(); }
         else if (name === 'summon') { state.meetMode = 'one'; state.selected = state.meetStaff; render(); }
         else if (name === 'mic') { toggleMic(); }
         else if (name === 'zoom') {
-            state.zoom = Math.max(0.68, Math.min(1.3, Math.round((state.zoom + (el.getAttribute('data-z') === '1' ? 0.08 : -0.08)) * 100) / 100));
-            var world = document.querySelector('.world');
-            if (world) world.style.setProperty('--zoom', state.zoom); else render();
+            var step = narrow() ? 0.14 : 0.08;
+            var base = effZoom();
+            state.auto = false;
+            state.zoom = Math.max(0.18, Math.min(narrow() ? 1.25 : 1.6, Math.round((base + (el.getAttribute('data-z') === '1' ? step : -step)) * 100) / 100));
+            var cam = document.querySelector('.camera');
+            if (cam) { cam.style.setProperty('--zoom', state.zoom); }
+            var p2 = clampPan(state.pan.x, state.pan.y);
+            state.pan = p2;
+            if (cam) { cam.style.setProperty('--panx', p2.x + 'px'); cam.style.setProperty('--pany', p2.y + 'px'); }
         }
-        else if (name === 'select') { state.selected = id; state.open = null; render(); }
+        else if (name === 'select') {
+            state.selected = id; state.open = null; render();
+            if (narrow()) {
+                var card = document.querySelector('.person');
+                if (card && card.scrollIntoView) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            }
+        }
         else if (name === 'close') { state.selected = null; render(); }
         else if (name === 'assign') { createAssignment(el.getAttribute('data-staff'), state.draft, 'card'); }
         else if (name === 'assign-direct') { createAssignment(state.newTask.staffId, state.newTask, 'direct'); }

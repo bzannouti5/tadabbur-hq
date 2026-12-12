@@ -102,8 +102,23 @@ p { margin: 0 0 12px; max-width: 74ch; }
 }
 .stage:active { cursor: grabbing; }
 
+/* نسخة الهاتف: كاميرا مواجهة (بلا دوران) حتى تعمر الغرفة عرض الشاشة */
+.stage.portrait .camera {
+    transform: translate3d(var(--panx, 0px), var(--pany, 0px), 0) scale(var(--zoom, 0.7)) rotateX(50deg) rotateZ(0deg);
+}
+/* شعار المقر في زاوية المشهد على الهاتف حتى لا يغطي لافتة المدير */
+.stage.portrait .brand { left: 8px; right: auto; top: 8px; transform: none; }
+/* لافتات أكبر في نسخة الهاتف: تُقرأ بلا تكبير */
+.mob .plate { width: 170px; padding: 5px 8px 6px; border-radius: 8px; }
+.mob .plate b { font-size: 17px; line-height: 1.35; }
+.mob .plate .st { font-size: 14px; }
+.mob .plate .tk { font-size: 13px; line-height: 1.35; white-space: normal; }
+.mob .plate.vacant b { font-size: 17px; }
+.mob .plate.vacant span { font-size: 14px; }
+
 .camera {
     position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+    will-change: transform;
     transform: translate3d(var(--panx, 0px), var(--pany, 0px), 0) scale(var(--zoom, 0.62)) rotateX(56deg) rotateZ(34deg);
     transform-style: preserve-3d;
 }
@@ -273,6 +288,27 @@ footer { margin-top: 40px; border-top: 1px solid var(--hair); padding-top: 14px;
     .tb { padding: 12px 15px 0; }
     .logoimg { width: 46px; }
     nav.tabs a { padding: 9px 12px; font-size: 13.5px; }
+    .topbar .tb { padding: 10px 12px 0; }
+    .brandrow { gap: 9px; }
+    .titles h1 { font-size: 17px; }
+    .titles .sub { font-size: 11px; }
+    .logoimg { width: 44px; padding: 4px 5px; border-radius: 8px; }
+    .facts { gap: 6px; margin-inline-start: 0; width: 100%; }
+    .fchip { font-size: 11.5px; padding: 4px 10px; }
+    nav.tabs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    nav.tabs::-webkit-scrollbar { display: none; }
+    nav.tabs a { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+    .floors { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .floors::-webkit-scrollbar { display: none; }
+    .floor-tab { white-space: nowrap; flex: 0 0 auto; font-size: 12.5px; padding: 6px 11px; }
+    h2.group { margin: 16px 0 8px; font-size: 18px; }
+    .stage { height: min(72vh, 560px); border-radius: 14px; }
+    .stage .sh { display: none; }
+    .stage .brand { padding: 6px 10px; border-radius: 10px; top: 8px; }
+    .stage .brand img.blogo { width: 54px; }
+    .hint-out { position: static; inset: auto; z-index: auto; font-size: 11.5px; margin: 8px 2px 0; text-align: start; }
+    .zoom { inset-inline-start: 8px; top: 8px; }
+    .zoom button { width: 34px; height: 34px; font-size: 16px; }
     .only-wide { display: none !important; }
     .only-narrow { display: block; }
     .only-narrow.mcards { display: grid; }

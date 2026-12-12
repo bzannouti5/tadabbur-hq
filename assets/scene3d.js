@@ -57,8 +57,10 @@ window.HQScene = (function () {
         return '<div class="sh ' + (extraCls || '') + '" style="width:' + w + 'px;height:' + d + 'px;transform:translate3d(' + (x - w / 2) + 'px,' + (y - d / 2) + 'px,0.5px)"></div>';
     }
 
+    /* زوايا الكاميرا الحالية: تُستعمل لعكس دوران اللافتات والشخصيات حتى تواجه الشاشة */
+    var RZ = 34, RX = 56;
     function plate(html, x, y, z, cls) {
-        return '<div class="bb ' + (cls || '') + '" style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px) rotateZ(-34deg) rotateX(-56deg)">' + html + '</div>';
+        return '<div class="bb ' + (cls || '') + '" style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px) rotateZ(' + (-RZ) + 'deg) rotateX(' + (-RX) + 'deg)">' + html + '</div>';
     }
 
     /* ------------------------------------------------------------ الأثاث */
@@ -82,10 +84,10 @@ window.HQScene = (function () {
         if (!opts.vacant) out += box(x + 12, y + 50, 22, 16, 2, '#f3efe8');
         // الشخص
         if (opts.figure) {
-            out += '<div class="bb fig-holder" style="transform:translate3d(' + (x + DESK_W / 2) + 'px,' + (y - 26) + 'px,0) rotateZ(-34deg) rotateX(-56deg)">' +
+            out += '<div class="bb fig-holder" style="transform:translate3d(' + (x + DESK_W / 2) + 'px,' + (y - 26) + 'px,0) rotateZ(' + (-RZ) + 'deg) rotateX(' + (-RX) + 'deg)">' +
                 '<div class="fig">' + opts.figure + '</div></div>';
         }
-        if (plateHTML) out += plate(plateHTML, x + DESK_W / 2, y + 4, 132 + (Math.round(x / 180) % 2) * 26);
+        if (plateHTML) out += plate(plateHTML, x + DESK_W / 2, y + 4, opts.plateZ || (132 + (Math.round(x / 180) % 2) * 26));
         return out;
     }
 
@@ -206,6 +208,89 @@ window.HQScene = (function () {
         return out;
     }
 
+
+    /* --------------------------------------------- نسخة الهاتف: مقطع طولي */
+    /* نفس الأثاث ونفس المعلومات، لكن المقر يُعرض طولياً (عمودان) حتى يعمر
+       عرض الشاشة وتُقرأ اللافتات بلا تكبير. الكاميرا: rotateX(50) rotateZ(0). */
+    var MOB = { w: 400, h: 2300, wallH: 150, rx: 50 };
+    var MOB_DESKS = {
+        dir: { x: 125, y: 150 },
+        tm: { x: 25, y: 410 }, vac: { x: 225, y: 410 },
+        s1: { x: 25, y: 670 }, s4: { x: 225, y: 670 },
+        s5: { x: 25, y: 910 }, s7: { x: 225, y: 910 },
+        s2: { x: 25, y: 1170 }, s3: { x: 225, y: 1170 },
+        s6: { x: 25, y: 1410 }, s8: { x: 225, y: 1410 },
+        s9: { x: 25, y: 1650 }, s10: { x: 225, y: 1650 }
+    };
+    var MOB_ZONES = [
+        { key: 'all', label: 'المقر كامل' },
+        { key: 'office', label: 'الإدارة', y: 280 },
+        { key: 'content', label: 'قسم المحتوى', y: 790 },
+        { key: 'data', label: 'قسم البيانات والبناء', y: 1410 },
+        { key: 'meeting', label: 'قاعة الاجتماعات', y: 1880 },
+        { key: 'break', label: 'باحة الاستراحة', y: 2100 }
+    ];
+
+    function mobile(ctx) {
+        RZ = 0; RX = MOB.rx;
+        var out = '';
+        out += '<div class="floorplane" style="width:' + MOB.w + 'px;height:' + MOB.h + 'px"></div>';
+
+        /* أشرطة أرضية خفيفة تفصل الأقسام */
+        [[40, 520, '#cfc0a4'], [570, 500, '#c6cdb6'], [1090, 700, '#c3cbd6'], [1800, 480, '#c9cdb9']].forEach(function (b) {
+            out += '<div class="rug" style="width:' + (MOB.w - 40) + 'px;height:' + b[1] + 'px;background:' + b[2] + ';transform:translate3d(20px,' + b[0] + 'px,0.6px)"></div>';
+        });
+
+        /* الجدران: خلفي + يسار */
+        out += box(0, -14, MOB.w, 14, MOB.wallH, '#b9b0a4');
+        out += box(-14, 0, 14, MOB.h, MOB.wallH, '#c2b9ad');
+
+        /* شبابيك على الجدار الخلفي */
+        [40, 160, 280].forEach(function (x) { out += windowUnit(x, 80, 60); });
+        out += picture(20, -6, 40, 40, '#6d5b45', '#cfdcc9');
+
+        /* المدير العام */
+        out += workstation(MOB_DESKS.dir, ctx.plate('dir'), { figure: ctx.figure(ctx.directorLook), deskColor: '#8a6b46', plateZ: 210 });
+        /* مدير الفريق + المكتب الشاغر */
+        out += workstation(MOB_DESKS.tm, ctx.plate('tm'), { figure: ctx.figure(ctx.leadLook), deskColor: '#8f7350', plateZ: 210 });
+        out += workstation(MOB_DESKS.vac, '<div class="plate vacant"><b>مكتب شاغر</b><span>بلا موظف</span></div>', { vacant: true, deskColor: '#a89b8a', plateZ: 210 });
+
+        /* الموظفون العشرة */
+        ctx.staff.forEach(function (st) {
+            var dk = MOB_DESKS[st.id];
+            if (!dk) return;
+            out += workstation(dk, ctx.plate(st.id), {
+                figure: ctx.figure(st.look),
+                deskColor: st.zone === 'data' ? '#a9906f' : '#b99a72',
+                plateZ: 210
+            });
+        });
+
+        /* قاعة الاجتماعات */
+        out += meetingTable(200, 1880);
+        /* باحة الاستراحة */
+        out += sofa(30, 2110, 150, 58, '#4a6b96');
+        out += sofa(210, 2110, 150, 58, '#4a6b96');
+        out += box(166, 2050, 68, 46, 14, '#8a7761');
+        out += plant(350, 1790);
+        out += plant(10, 560);
+
+        return {
+            html: '<div class="mob">' + out + '</div>',
+            room: { w: MOB.w, h: MOB.h },
+            zones: MOB_ZONES
+        };
+    }
+
+    /* موضع القسم في نسخة الهاتف: إزاحة رأسية تجعله وسط الشاشة */
+    function mobileFocus(key, zoom) {
+        var z = null;
+        for (var i = 0; i < MOB_ZONES.length; i++) if (MOB_ZONES[i].key === key) z = MOB_ZONES[i];
+        if (!z || !z.y) return { x: 0, y: 0, zoom: zoom || 0.7 };
+        var k = Math.cos(MOB.rx * Math.PI / 180);
+        return { x: 0, y: -Math.round((z.y - MOB.h / 2) * k * zoom), zoom: zoom || 0.7 };
+    }
+
     /* ------------------------------------------------------ كاميرا ونطاق */
     var A = 34 * Math.PI / 180;
     var C = Math.cos(A), S = Math.sin(A), K = Math.cos(56 * Math.PI / 180);
@@ -227,6 +312,10 @@ window.HQScene = (function () {
         DESKS: DESKS,
         render: render,
         box: box,
+        mobile: mobile,
+        MOB: MOB,
+        mobileZones: MOB_ZONES,
+        mobileFocus: mobileFocus,
         focusOffset: focusOffset,
         zoneOf: function (id) { var d = DESKS[id]; return d ? (id === 'dir' || id === 'tm' ? 'office' : (d.y < 460 ? 'content' : 'data')) : 'content'; },
         zoneLabel: function (key) {

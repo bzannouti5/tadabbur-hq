@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="مقر تَدَبُّر الافتراضي: مقر ثلاثي الأبعاد لإدارة منصة تَدَبُّر، عشرة موظفين، تكليفات ومراجعات ولوحة مدير.">
 <title>مقر تَدَبُّر الافتراضي</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/logo-sm.webp">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مقر تَدَبُّر">
 <meta name="theme-color" content="#0b5c3a">
 <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -13,5 +19,13 @@
 <div id="app"></div>
 <script src="assets/scene3d.js"></script>
 <script src="assets/app.js"></script>
+<script>
+/* تطبيق ويب مثبَّت: يعمل بلا إنترنت بعد أول زيارة (ملفات محلية فقط) */
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+}
+</script>
 </body>
 </html>
