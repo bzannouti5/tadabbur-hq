@@ -1,175 +1,98 @@
 package ma.tadabbur.hq;
 
-import android.Manifest;
-import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.PermissionRequest;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
-import android.widget.ProgressBar;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+/**
+ * Mqar Tadabbur launcher.
+ *
+ * The HQ site signs teachers in with Google. Google refuses OAuth inside an embedded WebView
+ * (error: disallowed_useragent), so this app has no WebView at all: it hands the site to Chrome
+ * through a Custom Tab, and asks for Trusted Web Activity mode so Chrome can run it full screen
+ * once Digital Asset Links are verified at the site. Because the page then runs in Chrome's engine,
+ * Google sign-in and its session cookie behave exactly as they do in the browser.
+ */
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://bzannouti5.github.io/tadabbur-hq/";
-    private static final String HOST = "bzannouti5.github.io";
-    private static final int REQ_FILE = 1001;
-    private static final int REQ_CAMERA = 1002;
+    private static final int TOOLBAR_COLOR = 0xFF0B5C3A;
 
-    private WebView web;
-    private ProgressBar bar;
-    private ValueCallback<Uri[]> fileCallback;
-    private PermissionRequest pendingPermission;
-
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setBackgroundColor(Color.parseColor("#f7f6f1"));
+        root.setPadding(48, 48, 48, 48);
 
-        web = new WebView(this);
-        web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.setBackgroundColor(Color.parseColor("#f7f6f1"));
-        root.addView(web);
+        TextView title = new TextView(this);
+        title.setText("مقر تَدَبُّر");
+        title.setTextSize(24);
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.parseColor("#0b5c3a"));
+        root.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setVisibility(View.GONE);
-        root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8));
+        TextView note = new TextView(this);
+        note.setText("يفتح المقر داخل Chrome حتى يعمل تسجيل الدخول بحساب Google.");
+        note.setTextSize(14);
+        note.setGravity(Gravity.CENTER);
+        note.setTextColor(Color.parseColor("#444444"));
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = 16;
+        root.addView(note, noteParams);
+
+        Button open = new Button(this);
+        open.setText("افتح المقر");
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSite();
+            }
+        });
+        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        openParams.topMargin = 32;
+        root.addView(open, openParams);
 
         setContentView(root);
 
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
-        s.setSupportZoom(false);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " TadabburHQ/1.0");
-
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri u = request.getUrl();
-                if (u != null && HOST.equals(u.getHost())) return false;
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
-                } catch (Exception ignored) { }
-                return true;
-            }
-        });
-
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView view, int newProgress) {
-                bar.setProgress(newProgress);
-                bar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
-            }
-
-            @Override
-            public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        boolean wantsVideo = false;
-                        for (String r : request.getResources()) {
-                            if ("android.webkit.resource.VIDEO_CAPTURE".equals(r)) wantsVideo = true;
-                        }
-                        if (wantsVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                            pendingPermission = request;
-                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-                            return;
-                        }
-                        request.grant(request.getResources());
-                    }
-                });
-            }
-
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = callback;
-                try {
-                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                    pick.addCategory(Intent.CATEGORY_OPENABLE);
-                    pick.setType("*/*");
-                    startActivityForResult(Intent.createChooser(pick, "اختيار ملف"), REQ_FILE);
-                } catch (Exception e) {
-                    fileCallback = null;
-                    return false;
-                }
-                return true;
-            }
-        });
-
-        if (savedInstanceState == null) web.loadUrl(START_URL);
-        else web.restoreState(savedInstanceState);
+        if (savedInstanceState == null) openSite();
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_CAMERA && pendingPermission != null) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) pendingPermission.grant(pendingPermission.getResources());
-            else pendingPermission.deny();
-            pendingPermission = null;
+    private void openSite() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(START_URL));
+
+        // A Custom Tabs session key must be present for Chrome to honour the extras below.
+        Bundle extras = new Bundle();
+        extras.putBinder("android.support.customtabs.extra.SESSION", null);
+        intent.putExtras(extras);
+
+        intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", TOOLBAR_COLOR);
+        intent.putExtra("com.android.browser.application_id", getPackageName());
+        // Ask for full screen once /.well-known/assetlinks.json verifies this signing certificate.
+        intent.putExtra("android.support.customtabs.extra.LAUNCH_AS_TRUSTED_WEB_ACTIVITY", true);
+
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            // No browser at all: fall back to a plain intent, which still opens whatever can handle it.
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(START_URL)));
+            } catch (Exception ignored) { }
         }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_FILE) {
-            Uri[] result = null;
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                result = new Uri[]{ data.getData() };
-            }
-            if (fileCallback != null) fileCallback.onReceiveValue(result);
-            fileCallback = null;
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (web != null) web.saveState(outState);
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (web != null) {
-            web.loadUrl("about:blank");
-            web.destroy();
-            web = null;
-        }
-        super.onDestroy();
     }
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ma.tadabbur.hq",
+      "sha256_cert_fingerprints": [
+        "F2:74:CB:AA:71:B9:43:73:BC:8F:C8:01:9E:F7:0B:78:0B:79:A1:53:FD:20:A4:2F:7B:F3:BA:D9:94:86:56:0E"
+      ]
+    }
+  }
+]
