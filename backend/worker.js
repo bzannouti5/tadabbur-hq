@@ -264,19 +264,20 @@ function b64FromBytes(bytes) {
     return btoa(bin);
 }
 
-async function transcribe(env, bytes, lang) {
+async function transcribe(env, bytes, lang, darija) {
     const model = env.STT_MODEL || STT_MODEL;
     const audio = b64FromBytes(bytes);
     const opts = {
         audio,
-        language: lang || 'ar',
+        language: darija ? 'ar' : (lang || 'ar'),
         vad_filter: true,
-        initial_prompt: STT_PROMPT
+        initial_prompt: darija ? 'تسجيل بالدارجة المغربية. فرّغ الكلام كما قيل بلا ترجمة ولا زيادة، وحافظ على الأسماء والأرقام.' : STT_PROMPT
     };
     let out;
     try {
         out = await env.AI.run(model, opts);
     } catch (e) {
+        if (darija) return { ok:false, error:'stt_failed' };
         try {
             out = await env.AI.run(model, { audio: Array.from(bytes), language: lang || 'ar' });
         } catch (e2) {
@@ -374,7 +375,7 @@ export default {
             const buf = await r.arrayBuffer();
             if (!buf || buf.byteLength < 400) return J({ ok: false, error: 'audio_too_short' }, 400);
             if (buf.byteLength > 20 * 1024 * 1024) return J({ ok: false, error: 'audio_too_big' }, 413);
-            const res = await transcribe(e, new Uint8Array(buf), u.searchParams.get('lang') || 'ar');
+            const res = await transcribe(e, new Uint8Array(buf), u.searchParams.get('lang') || 'ar', u.searchParams.get('mode') === 'darija');
             return J(res, res.ok ? 200 : 502);
         }
 

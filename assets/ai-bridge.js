@@ -470,7 +470,7 @@
         var staff = (window.HQ && window.HQ.staff || []).slice(0, 10);
         if (!staff.length) return;
         var AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder || !AudioCtx) {
+        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
             micHelp('الاجتماع الصوتي ما متاحش هنا. حلّ المقر فـChrome محدث أو استعمل الاجتماع المكتوب.'); return;
         }
         if (micPending || rec) { micHelp('حبس تسجيل التكليف قبل ما تبدا الاجتماع.'); return; }
@@ -485,6 +485,11 @@
             '<strong style="font-size:18px">اجتماع مباشر</strong><span style="color:#466256">' + staff.length + ' وكلاء</span></div>' +
             '<p id="hq-live-state" role="status" style="background:#eaf5ee;color:#124e31;border-radius:10px;padding:8px 10px;margin:9px 0;font-weight:700">كنطلب إذن الميكرو…</p>' +
             '<p id="hq-live-warning" hidden style="color:#654819;margin:0 0 7px"></p>' +
+            '<div id="hq-live-review" hidden style="background:#fff8e8;border:1px solid #eddbb2;padding:8px;border-radius:8px;margin-bottom:8px">' +
+            '<div id="hq-live-preview" style="overflow-wrap:anywhere"></div><small id="hq-live-low" hidden>التفريغ قصير؛ تأكّد منو إلا ما عطاش المعنى الصحيح.</small>' +
+            '<textarea id="hq-live-edit" hidden maxlength="1600" rows="3" aria-label="صحح المداخلة" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' +
+            '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" data-live="edit">صلّح</button>' +
+            '<button type="button" data-live="send" hidden>صيفط للوكلاء</button><button type="button" data-live="discard">ما تصيفطش</button></div></div>' +
             '<div id="hq-live-log" role="log" aria-label="نص المداخلات" style="min-height:85px;max-height:47vh;overflow:auto;padding-inline:2px"></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' +
             '<button type="button" data-live="stop" disabled>وقّف القراية</button>' +
@@ -500,8 +505,10 @@
         var state = box.querySelector('#hq-live-state'), logPane = box.querySelector('#hq-live-log');
         var warn = box.querySelector('#hq-live-warning'), stopBtn = box.querySelector('[data-live=stop]');
         var replayBtn = box.querySelector('[data-live=replay]');
-        var audio, stream, source, analyser, samples, interval, recorder, sentSpeech = false, phase = 'permission';
-        var lastSpeech = 0, firstSpeech = 0, segmentAt = 0, above = 0, audioEpoch = 0;
+        var review=box.querySelector('#hq-live-review'), input=box.querySelector('#hq-live-edit'), reviewTimer=0;
+        var audio, stream, source, pcmNode, muted, parts=[], sampleCount=0, sentSpeech=false, phase='permission';
+        var lastSpeech=0, firstSpeech=0, above=0, audioEpoch=0;
+        function resetDraft(){ clearTimeout(reviewTimer); review.hidden=true; input.value=''; }
         var ended = false, last = [], recent = [], captured = 0, currentRequest = null;
         function status(text) { state.textContent = text; }
         function notice(text) { warn.textContent = text; warn.hidden = !text; }
@@ -518,9 +525,11 @@
         function stop(close) {
             if (ended) return;
             ended = true; phase = 'ended'; ++audioEpoch;
-            clearInterval(interval);
+            resetDraft();
+            parts=[];
             if (currentRequest) currentRequest.abort();
-            if (recorder && recorder.state !== 'inactive') recorder.stop();
+            if (pcmNode) { pcmNode.onaudioprocess=null; pcmNode.disconnect(); }
+            if (muted) muted.disconnect();
             if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
             if (source) source.disconnect();
             if (audio && audio.state !== 'closed') audio.close().catch(function () {});
@@ -539,47 +548,47 @@
         window.addEventListener('pagehide',quit);
         document.addEventListener('visibilitychange',hidden);
 
-        function makeSegment() {
-            var parts = [];
-            var type = ['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(function (x) {
-                return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x);
-            });
-            var r = type ? new MediaRecorder(stream,{mimeType:type}) : new MediaRecorder(stream);
-            recorder = r; segmentAt = performance.now();
-            r.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
-            r.onerror = function (e) { if (!ended) { notice(micError(e.error)); stop(false); } };
-            r.onstop = function () {
-                if (ended) return;
-                if (phase === 'submitting' && r === recorder) {
-                    var blob = new Blob(parts,{type:r.mimeType || (parts[0] && parts[0].type) || 'application/octet-stream'});
-                    submit(blob);
-                }
-            };
-            r.start(250);
-        }
         function listen() {
             if (ended) return;
-            phase = 'listening'; above = firstSpeech = lastSpeech = 0; sentSpeech = false;
-            stream.getAudioTracks().forEach(function(t) { t.enabled=true; });
-            try { makeSegment(); } catch (e) { notice(micError(e)); stop(false); return; }
-            status('كنسمع… هضر، وسكت باش يبداو يجاوبوك.');
-            replayBtn.disabled = !last.length || !liveSpeakerReady();
+            resetDraft(); parts=[]; sampleCount=0;
+            phase='listening'; above=firstSpeech=lastSpeech=0; sentSpeech=false;
+            stream.getAudioTracks().forEach(function(t){t.enabled=true;});
+            status('كنسمع… هضر، وسكت باش يتحوّل كلامك لنص.');
+            replayBtn.disabled=!last.length||!liveSpeakerReady();
         }
-        function measure() {
-            if (phase !== 'listening' || !recorder || recorder.state !== 'recording') return;
-            analyser.getFloatTimeDomainData(samples);
-            var sum = 0;
-            for (var i=0;i<samples.length;i++) sum += samples[i]*samples[i];
-            var rms = Math.sqrt(sum/samples.length), now=performance.now();
-            if (rms >= 0.014) {
-                if (++above >= 3) { if (!sentSpeech) firstSpeech=now; sentSpeech=true; lastSpeech=now; }
+        function toWav(blocks, total, rate) {
+            var ratio=rate/16000, length=Math.floor(total/ratio);
+            var raw=new Float32Array(total), off=0;
+            blocks.forEach(function(b){raw.set(b,off);off+=b.length;});
+            var buf=new ArrayBuffer(44+2*length), v=new DataView(buf);
+            function str(i,s){for(var k=0;k<s.length;k++) v.setUint8(i+k,s.charCodeAt(k));}
+            str(0,'RIFF'); v.setUint32(4,36+2*length,true); str(8,'WAVE'); str(12,'fmt ');
+            v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,16000,true);
+            v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+            str(36,'data'); v.setUint32(40,2*length,true);
+            for(var i=0;i<length;i++) {
+                var start=Math.floor(i*ratio), end=Math.max(start+1,Math.floor((i+1)*ratio)), sum=0;
+                for(var j=start;j<end;j++) sum+=raw[j]||0;
+                var x=Math.max(-1,Math.min(1,sum/(end-start)));
+                v.setInt16(44+2*i,Math.round(x*(x<0?32768:32767)),true);
+            }
+            return new Blob([buf],{type:'audio/wav'});
+        }
+        function capture(event) {
+            if (phase!=='listening') return;
+            var inputBuffer=event.inputBuffer.getChannelData(0), block=new Float32Array(inputBuffer);
+            var sum=0, now=performance.now(), rate=audio.sampleRate;
+            for(var i=0;i<block.length;i++) sum+=block[i]*block[i];
+            parts.push(block); sampleCount+=block.length;
+            if(Math.sqrt(sum/block.length)>=0.014) {
+                if(++above>=2){if(!sentSpeech) firstSpeech=now;sentSpeech=true;lastSpeech=now;}
             } else above=0;
-            if (sentSpeech && (now-lastSpeech>=1200 || now-firstSpeech>28000)) {
-                phase='submitting'; status('كنحوّل كلامك لنص…'); recorder.stop();
-                stream.getAudioTracks().forEach(function(t) { t.enabled=false; });
-            } else if (!sentSpeech && above===0 && now-segmentAt>4500) {
-                recorder.stop();
-                try { makeSegment(); } catch (e) { notice(micError(e)); stop(false); }
+            if(!sentSpeech) while(parts.length>1&&sampleCount-parts[0].length>rate*.65){sampleCount-=parts.shift().length;}
+            if(sentSpeech&&(now-lastSpeech>=1200||now-firstSpeech>28000)) {
+                phase='submitting'; status('كنحوّل كلامك لنص…');
+                stream.getAudioTracks().forEach(function(t){t.enabled=false;});
+                var wav=toWav(parts,sampleCount,rate); parts=[];sampleCount=0;
+                submit(wav);
             }
         }
         function bounded(text, n) { return String(text || '').trim().slice(0,n); }
@@ -608,12 +617,36 @@
             try {
                 var request=new AbortController(); currentRequest=request;
                 timeout=setTimeout(function () { request.abort(); },60000);
-                var rx=await fetch(API+'/transcribe?lang=ar',{method:'POST',body:blob,signal:request.signal});
+                var rx=await fetch(API+'/transcribe?lang=ar&mode=darija',{method:'POST',body:blob,signal:request.signal});
                 var tr=await rx.json();
                 if (ended) return;
                 var text=rx.ok&&tr.ok&&bounded(tr.text,1600);
                 if (!text) { notice('ما تفهماتش هاد المداخلة. هضر بشوية وعاود.'); listen(); return; }
-                notice(''); line('مداخلتك',text); status('الوكلاء كيفكّرو…');
+                notice(''); showDraft(text);
+            } catch (e) {
+                if (!ended) { notice('تقطع الاتصال أثناء التفريغ. الميكرو رجع كيسمع.'); listen(); }
+            } finally { clearTimeout(timeout); if(currentRequest===request) currentRequest=null; }
+        }
+        function showDraft(text) {
+            phase='preview'; review.hidden=false;
+            input.hidden=true; input.value=text;
+            box.querySelector('[data-live=edit]').hidden=false;
+            box.querySelector('[data-live=send]').hidden=true;
+            box.querySelector('#hq-live-preview').textContent=text;
+            box.querySelector('#hq-live-preview').hidden=false;
+            box.querySelector('#hq-live-low').hidden=text.length>=14 && text.split(/\s+/).length>=3;
+            replayBtn.disabled=true;
+            status('الإرسال تلقائياً فـ3 ثواني. دوس «صلّح» إلا بغيتي تعدّل النص.');
+            reviewTimer=setTimeout(function(){if(phase==='preview')sendDraft();},3000);
+        }
+        async function sendDraft() {
+            if(ended||(phase!=='preview'&&phase!=='editing'))return;
+            var text=bounded(input.value,1600);
+            if(!text){status('كتب المداخلة، أو دوس «ما تصيفطش».');return;}
+            phase='thinking'; resetDraft(); line('مداخلتك',text); status('الوكلاء كيفكّرو…');
+            var request=new AbortController();currentRequest=request;
+            var timeout=setTimeout(function(){request.abort();},60000);
+            try {
                 var before=recent.length ? '\nسياق المداخلات والردود السابقة (للمرجع فقط):\n'+recent.join('\n').slice(-1150) : '';
                 var r=await fetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
                     agentIds:staff.map(function(x){return x.id;}), title:'اجتماع مباشر · المداخلة '+(++captured),
@@ -638,12 +671,20 @@
         }
         box.addEventListener('click',function(e){
             var action=e.target.getAttribute('data-live');
+            if (action==='edit'&&phase==='preview') {
+                clearTimeout(reviewTimer); phase='editing';input.hidden=false;
+                box.querySelector('#hq-live-preview').hidden=true;e.target.hidden=true;
+                box.querySelector('[data-live=send]').hidden=false;
+                status('الإرسال موقوف. صلّح النص ومن بعد دوس «صيفط للوكلاء».');input.focus();
+            }
+            if (action==='send') sendDraft();
+            if (action==='discard'&&(phase==='editing'||phase==='preview')) listen();
             if (action==='end') { if (ended) box.remove(); else stop(false); }
             if (action==='stop' && phase==='speaking') {
                 ++audioEpoch; cancelLiveVoice(); stopBtn.disabled=true; listen();
             }
             if (action==='replay' && phase==='listening' && last.length && liveSpeakerReady()) {
-                phase='replaying'; if (recorder && recorder.state==='recording') recorder.stop();
+                phase='replaying';parts=[];sampleCount=0;
                 stream.getAudioTracks().forEach(function(t) { t.enabled=false; });
                 play(last);
             }
@@ -655,11 +696,12 @@
                 if (ended||!authed()) { s.getTracks().forEach(function(t){t.stop();}); return; }
                 stream=s;
                 if (audio.state === 'suspended') audio.resume().catch(function(){});
-                source=audio.createMediaStreamSource(s); analyser=audio.createAnalyser(); analyser.fftSize=1024;
-                source.connect(analyser); samples=new Float32Array(analyser.fftSize);
+                source=audio.createMediaStreamSource(s); pcmNode=audio.createScriptProcessor(2048,1,1);
+                muted=audio.createGain();muted.gain.value=0;pcmNode.onaudioprocess=capture;
+                source.connect(pcmNode);pcmNode.connect(muted);muted.connect(audio.destination);
                 s.getAudioTracks().forEach(function(t){t.addEventListener('ended',function(){if(!ended){notice('الميكرو تقطع. عاود حلّ الاجتماع.');stop(false);}});});
                 if (!liveSpeakerReady()) noVoiceNotice();
-                interval=setInterval(measure,50); listen();
+                listen();
             }).catch(function(e){if(!ended){notice(micError(e));stop(false);}});
         } catch (e) { notice(micError(e)); stop(false); }
     }
