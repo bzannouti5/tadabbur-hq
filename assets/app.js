@@ -461,7 +461,7 @@
                 '<div><dt>المطلوب</dt><dd>' + esc(a.brief || 'لم يُكتب') + '</dd></div>' +
                 '<div><dt>المخرجات</dt><dd>' + esc(a.outputs || 'لم تُكتب') + '</dd></div>' +
                 '</dl>' +
-                (a.audio ? '<p class="muted">تسجيل صوتي مرفق باسم: ' + esc(a.audio) + '</p>' : '') +
+                (a.audio ? '<p class="muted">اسم ملف صوتي سجّله المدير (الصوت نفسه غير محفوظ): ' + esc(a.audio) + '</p>' : '') +
                 (a.delivery ? '<div class="callout"><strong>تسليم مسجّل</strong><p>' + esc(a.delivery.note) + ' — ' + esc(fmt(a.delivery.at.slice(0, 10))) + '</p></div>' : '') +
                 (a.review ? '<div class="callout"><strong>' + (a.review.decision === 'accepted' ? 'قرار: قبول' : 'قرار: إرجاع') + '</strong><p>' + esc(a.review.comment || 'بلا تعليق') + '</p></div>' : '') +
                 '<ol class="history">' + a.history.map(function (h) {
@@ -744,9 +744,9 @@
 
     function micRowHTML() {
         if (!micSupported()) {
-            return '<div class="microw"><label class="field"><span>إرفاق تسجيل صوتي (يُحفظ مع التكليف، بلا تحويل إلى نص)</span>' +
+            return '<div class="microw"><label class="field"><span>إرفاق تسجيل صوتي (يُسجَّل اسم الملف فقط، ولا يُحفظ الصوت)</span>' +
                 '<input type="file" accept="audio/*" data-audio></label>' +
-                '<p class="muted">الإدخال الصوتي المباشر غير مدعوم في هذا المتصفح: اكتب النص، أو أرفق تسجيلاً يُحفظ مع التكليف.</p></div>';
+                '<p class="muted">الإدخال الصوتي المباشر غير مدعوم في هذا المتصفح. اكتب النص بنفسك: لا يوجد هنا تفريغ آلي للصوت، والتسجيل لا يُحوَّل إلى نص.</p></div>';
         }
         return '<div class="microw">' +
             '<button type="button" class="btn secondary mic' + (state.micOn ? ' on' : '') + '" data-act="mic">' +
