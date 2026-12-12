@@ -78,7 +78,7 @@
     };
     /* allowlist: نفس حساب المدير المعتمد فالمنصة (ADMIN_EMAILS فـ auth_trial_module.js) */
     var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com'];
-    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, auth: null };
+    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, altOpen: false, auth: null };
 
     /* --------------------------------------------- قياس الشاشة والكاميرا */
     /* أبعاد الغرفة بعد الإسقاط (نفس زوايا الكاميرا في style.css) */
@@ -902,8 +902,9 @@
             '<button type="button" class="gbtn" data-act="signin"' + (AUTH.busy ? ' disabled' : '') + '>' +
             gicon + (AUTH.busy ? 'جاري الدخول…' : 'الدخول بحساب Google') +
             '</button>' +
-            '<button type="button" class="galink" data-act="alt-toggle" aria-expanded="' + (AUTH.alt ? 'true' : 'false') + '">طرق أخرى</button>' +
-            '<div class="galt"' + (AUTH.alt ? '' : ' hidden') + ' id="gate-alt">' +
+            (AUTH.alt ? '<button type="button" class="galink" data-act="alt-toggle" aria-expanded="' + (AUTH.altOpen ? 'true' : 'false') + '">' +
+                (AUTH.altOpen ? 'إخفاء الدخول بطريقة أخرى' : 'الدخول بطريقة أخرى') + '</button>' : '') +
+            '<div class="galt"' + (AUTH.altOpen ? '' : ' hidden') + ' id="gate-alt">' +
             '<form class="gateform" id="gate-form" novalidate>' +
             '<label class="glabel" for="lg-email">الإيميل</label>' +
             '<input class="gin" id="lg-email" name="email" type="email" dir="ltr" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com">' +
@@ -963,7 +964,7 @@
 
     function signIn() {
         var auth = AUTH.auth;
-        if (!auth) { AUTH.err = 'وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة والإنترنت خدام.'; render(); return; }
+        if (!auth) { AUTH.err = 'وحدة الدخول ما تحمّلاتش. عاود حلّ الصفحة والإنترنت خدام.'; AUTH.alt = true; render(); return; }
         AUTH.busy = true; AUTH.err = ''; AUTH.denied = ''; render();
         var prov;
         try { prov = new window.firebase.auth.GoogleAuthProvider(); }
@@ -983,6 +984,7 @@
             return auth.signInWithRedirect(prov).catch(function (e) {
                 AUTH.busy = false;
                 AUTH.err = authMsg((e && e.code) || '', e);
+                AUTH.alt = true;   /* Google طاح فعلاً: نسجّلو المخرج الاحتياطي */
                 render();
             });
         }
@@ -999,6 +1001,7 @@
             }
             AUTH.busy = false;
             AUTH.err = authMsg(code, err);
+            AUTH.alt = true;   /* Google طاح فعلاً: نسجّلو المخرج الاحتياطي */
             render();
         });
     }
@@ -1009,6 +1012,7 @@
         AUTH.err = '';
         AUTH.ok = '';
         AUTH.alt = false;
+        AUTH.altOpen = false;
         try { if (AUTH.auth) AUTH.auth.signOut(); } catch (e) {}
     }
 
@@ -1051,11 +1055,20 @@
                 AUTH.user = null;
                 try { auth.signOut(); } catch (e) {}
             }
-            if (u && allowed(u)) { AUTH.denied = ''; AUTH.denyWhy = ''; AUTH.err = ''; AUTH.ok = ''; AUTH.alt = false; }
+            if (u && allowed(u)) { AUTH.denied = ''; AUTH.denyWhy = ''; AUTH.err = ''; AUTH.ok = ''; AUTH.alt = false; AUTH.altOpen = false; }
             syncHQ();
             route();
         });
-        try { auth.getRedirectResult().catch(function () {}); } catch (e) {}
+        try {
+            auth.getRedirectResult().catch(function (e) {
+                var code = (e && e.code) || '';
+                if (!code) return;
+                AUTH.busy = false;
+                AUTH.err = authMsg(code, e);
+                AUTH.alt = true;   /* الرجوع من Google طاح: المخرج الاحتياطي */
+                render();
+            });
+        } catch (e) {}
     }
 
     function render() {
@@ -1203,11 +1216,8 @@
         if (name === 'signout') { signOutUser(); return; }
         if (name === 'forgot') { forgotPassword(); return; }
         if (name === 'alt-toggle') {
-            AUTH.alt = !AUTH.alt;
-            var box = document.getElementById('gate-alt');
-            if (box) box.hidden = !AUTH.alt;
-            el.setAttribute('aria-expanded', AUTH.alt ? 'true' : 'false');
-            /* ما كنفتحوش الكيبورد أوتوماتيكياً على التيليفون */
+            AUTH.altOpen = !AUTH.altOpen;
+            render();
             return;
         }
         if (name !== 'assign' && name !== 'assign-direct') { state.error = ''; }
