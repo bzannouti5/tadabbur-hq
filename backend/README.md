@@ -47,3 +47,5 @@ Key: `agents`، Value: محتوى `agents.json`.
 - وكيل «التوظيف» اليومي (cron + اقتراحات + موافقة/رفض) — يحتاج `triggers.crons` في wrangler.jsonc
   وجدول اقتراحات في KV.
 - إشعارات Web Push (VAPID): تحتاج توليد مفاتيح VAPID، تخزين الاشتراكات في KV، وservice worker في الـPWA.
+
+<!-- deploy trigger: cloudflare connect-to-git -->
