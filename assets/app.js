@@ -230,9 +230,14 @@
 
     var state = {
         view: 'home',
-        floor: 2,
-        yaw: -12,
-        zoom: 0.9,
+        focus: 'all',
+        pan: { x: 0, y: 40 },
+        zoom: 0.68,
+        meetMode: '',
+        meetStaff: 's1',
+        micTarget: 'title',
+        micErr: '',
+        micOn: false,
         selected: null,
         open: null,
         filter: 'all',
@@ -265,21 +270,6 @@
         return staffById(id);
     }
 
-    function tilesFor(floor) {
-        if (floor === 0) return ROOMS.map(function (r) { return { key: r.key, label: r.label, room: true, breakRoom: !!r.break }; });
-        if (floor === 3) return [{ key: 'dir', kind: 'director' }];
-        var out = STAFF.filter(function (s) { return s.floor === floor; }).map(function (s) {
-            return { key: s.id, kind: 'staff', staff: s };
-        });
-        if (floor === 1) { out.push({ key: 'tm', kind: 'lead' }); out.push({ key: 'vac', kind: 'vacant' }); }
-        return out;
-    }
-
-    function grid(n) {
-        var cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
-        return { cols: cols, rows: Math.ceil(n / cols) };
-    }
-
     function tag(state_) {
         var cls = state_ === 'يعمل' ? 'ok' : state_ === 'جزئي' ? 'part' : 'none';
         return '<span class="tag ' + cls + '">' + esc(state_) + '</span>';
@@ -294,143 +284,98 @@
         return { cls: 'free', label: 'متاح الآن', task: '' };
     }
 
-    function plateHTML(s) {
-        var p = plateFor(s);
-        return '<button type="button" class="plate" data-act="select" data-id="' + s.id + '">' +
-            '<span class="pname">' + esc(s.short) + '</span>' +
-            '<span class="pstate ' + p.cls + '">' + esc(p.label) + '</span>' +
-            (p.task ? '<span class="ptask">' + esc(p.task) + '</span>' : '<span class="pnone">' + (p.away ? 'حركة توضيحية' : 'بلا تكليف مسجّل') + '</span>') +
-            '</button>';
+    function plateData(id) {
+        if (id === 'dir') return { name: 'المدير العام', state: 'مكتبه في المقر', tone: 'busy', task: 'يصدر التكليفات ويعتمد النتائج' };
+        if (id === 'tm') return { name: 'مدير الفريق', state: 'دور تنسيقي (واجهة)', tone: 'wait', task: 'لا يشغله أحد اليوم' };
+        var st = staffById(id);
+        var p = plateFor(st);
+        return { name: st.short, state: p.label, tone: p.cls, task: p.task };
     }
 
-    function figureHTML(look, cls) {
-        return '<div class="fig ' + (cls || '') + '">' + avatar(look) + '</div>';
+    function plateHTML(id) {
+        var d = plateData(id);
+        return '<button type="button" class="plate' + (state.selected === id ? ' is-sel' : '') + '" data-act="select" data-id="' + id + '">' +
+            '<b>' + esc(d.name) + '</b>' +
+            '<span class="st ' + d.tone + '">' + esc(d.state) + '</span>' +
+            (d.task ? '<span class="tk">' + esc(d.task) + '</span>' : '') + '</button>';
     }
 
     function sceneHTML() {
-        var tiles = tilesFor(state.floor);
-        var g = grid(tiles.length);
-        var originX = ((g.cols - 1) * (TILE_W + GAP_X)) / 2;
-        var originY = ((g.rows - 1) * (TILE_H + GAP_Y)) / 2;
-        var planeW = g.cols * TILE_W + (g.cols - 1) * GAP_X + 64;
-        var planeH = g.rows * TILE_H + (g.rows - 1) * GAP_Y + 64;
-
-        var inner = tiles.map(function (t, i) {
-            var col = i % g.cols, row = Math.floor(i / g.cols);
-            var x = col * (TILE_W + GAP_X) - originX;
-            var y = row * (TILE_H + GAP_Y) - originY;
-            var style = 'width:' + TILE_W + 'px;height:' + TILE_H + 'px;transform:translate(-50%,-50%) translate3d(' + x + 'px,' + y + 'px,0)';
-            var cls = 'tile', stand = '';
-
-            if (t.kind === 'staff') {
-                var s = t.staff;
-                cls += state.selected === s.id ? ' is-selected' : '';
-                cls += state.away[s.id] ? ' is-away' : '';
-                stand = '<div class="anchor"><div class="stand">' + figureHTML(s.look) + plateHTML(s) + '</div></div>';
-            } else if (t.kind === 'director' || t.kind === 'lead') {
-                var e = t.kind === 'director' ? DIRECTOR : LEAD;
-                cls += t.kind === 'director' ? ' is-director' : ' is-lead';
-                cls += state.selected === e.id ? ' is-selected' : '';
-                var sub = t.kind === 'director' ? 'الطابق الثالث' : 'دور تنسيقي (واجهة)';
-                stand = '<div class="anchor"><div class="stand">' + figureHTML(e.look) +
-                    '<button type="button" class="plate" data-act="select" data-id="' + e.id + '">' +
-                    '<span class="pname">' + esc(e.title) + '</span>' +
-                    '<span class="pstate ' + (t.kind === 'director' ? 'busy' : 'wait') + '">' + esc(sub) + '</span>' +
-                    '</button></div></div>';
-            } else if (t.kind === 'vacant') {
-                cls += ' is-vacant';
-                stand = '<div class="anchor"><div class="stand"><div class="plate is-static" style="width:170px;border-style:dashed;background:#fffdfb">' +
-                    '<span class="pname">مكتب شاغر</span>' +
-                    '<span class="pstate away">بلا موظف</span>' +
-                    '<span class="pnone">لم يُشغَل بعد</span></div></div></div>';
-            } else if (t.breakRoom) {
-                cls += ' is-break';
-                var who = STAFF.filter(function (s) { return state.away[s.id]; });
-                stand = '<div class="anchor"><div class="stand">' +
-                    (who.length ? who.map(function (s) { return '<div class="fig" style="width:56px;height:72px;margin:0 2px">' + avatar(s.look) + '</div>'; }).join('') : '') +
-                    '<div class="plate is-static"><span class="pname">باحة الاستراحة</span>' +
-                    '<span class="pstate ' + (who.length ? 'away' : 'free') + '">' + (who.length ? 'فيها ' + who.length + ' الآن' : 'فارغة الآن') + '</span>' +
-                    '<span class="pnone">حركة توضيحية</span></div></div></div>';
-            } else {
-                cls += ' is-room';
-                stand = '<div class="anchor"><div class="stand"><div class="plate is-static">' +
-                    '<span class="pname">' + esc(t.label) + '</span>' +
-                    '<span class="pnone">قاعة مشتركة</span></div></div></div>';
-            }
-
-            var tagHTML = t.kind === 'staff'
-                ? '<span class="officetag"><b>' + esc(t.staff.office) + '</b></span>'
-                : t.kind === 'director' ? '<span class="officetag"><b>الطابق ٣</b></span>'
-                : t.kind === 'lead' ? '<span class="officetag"><b>مكتب مدير الفريق</b></span>'
-                : t.kind === 'vacant' ? '<span class="officetag"><b>شاغر</b></span>' : '';
-            return '<div class="' + cls + '" data-key="' + esc(t.key) + '" style="' + style + '">' + tagHTML +
-                '<div class="desk" aria-hidden="true"><i></i><b></b></div>' + stand +
-                (t.kind === 'staff' ? '<span class="plant" aria-hidden="true"></span>' : '') + '</div>';
-        }).join('');
-
-        return '<div class="world" style="--yaw:' + state.yaw + 'deg;--zoom:' + state.zoom + '">' +
-            '<div class="plane" style="width:' + planeW + 'px;height:' + planeH + 'px">' + inner + '</div></div>';
+        var inner = window.HQScene.render({
+            staff: STAFF,
+            plate: plateHTML,
+            figure: avatar,
+            directorLook: DIRECTOR.look,
+            leadLook: LEAD.look
+        });
+        return '<div class="camera" style="--panx:' + state.pan.x + 'px;--pany:' + state.pan.y + 'px;--zoom:' + state.zoom + '">' +
+            '<div class="room" style="width:' + window.HQScene.ROOM.w + 'px;height:' + window.HQScene.ROOM.h + 'px">' + inner + '</div></div>';
     }
 
-    function floorLabel() {
-        if (state.floor === 3) return 'الطابق الثالث — مكتب المدير العام';
-        if (state.floor === 0) return 'الطابق الأرضي — القاعات المشتركة وباحة الاستراحة';
-        return state.floor === 1 ? 'الطابق الأول — المحتوى التعليمي' : 'الطابق الثاني — البيانات والبناء';
+    function brandHTML() {
+        /* الشعار الحقيقي للمنصة (assets/logo_light.png من الموقع المنشور) على لوحة فوق الحائط */
+        return '<div class="brand" aria-label="شعار منصة تَدَبُّر">' +
+            '<img class="blogo" src="assets/logo.webp" alt="شعار منصة تَدَبُّر"></div>';
     }
 
     function mobileCards() {
-        if (state.floor === 0) {
-            return '<div class="mcards only-narrow">' + ROOMS.map(function (r) {
-                return '<div class="mcard" style="cursor:default"><div class="mtxt"><span class="mname">' + esc(r.label) + '</span><span class="mtask">قاعة مشتركة</span></div></div>';
+        var groups = [
+            { key: 'content', label: 'قسم المحتوى' },
+            { key: 'data', label: 'قسم البيانات والبناء' },
+            { key: 'office', label: 'مكتب المدير العام ومدير الفريق' }
+        ];
+        var out = '';
+        groups.forEach(function (g) {
+            var list;
+            if (g.key === 'office') {
+                list = [
+                    { id: 'dir', look: DIRECTOR.look, name: 'المدير العام', st: 'مكتبه في المقر', tk: 'يصدر التكليفات ويعتمد النتائج' },
+                    { id: 'tm', look: LEAD.look, name: 'مدير الفريق', st: 'دور تنسيقي (واجهة)', tk: 'لا يشغله أحد اليوم' }
+                ];
+            } else {
+                list = STAFF.filter(function (x) { return window.HQScene.zoneOf(x.id) === g.key; }).map(function (x) {
+                    var pp = plateFor(x);
+                    return { id: x.id, look: x.look, name: x.short, st: pp.label, tk: pp.task || 'بلا تكليف مسجّل' };
+                });
+            }
+            out += '<h3 class="sub only-narrow">' + esc(g.label) + '</h3><div class="mcards only-narrow">' + list.map(function (c) {
+                return '<button type="button" class="mcard" data-act="select" data-id="' + c.id + '" aria-pressed="' + (state.selected === c.id) + '">' +
+                    '<span class="mfig">' + avatar(c.look) + '</span><span class="mtxt">' +
+                    '<span class="mname">' + esc(c.name) + '</span>' +
+                    '<span class="mstate">' + esc(c.st) + '</span>' +
+                    '<span class="mtask">' + esc(c.tk) + '</span></span></button>';
             }).join('') + '</div>';
-        }
-        if (state.floor === 3) {
-            return '<div class="mcards only-narrow"><button type="button" class="mcard" data-act="select" data-id="dir" aria-pressed="' + (state.selected === 'dir') + '">' +
-                '<span class="mfig">' + avatar(DIRECTOR.look) + '</span><span class="mtxt"><span class="mname">المدير العام</span>' +
-                '<span class="mstate">الطابق الثالث — مكتب المدير العام</span><span class="mtask">يصدر التكليفات ويعتمد النتائج</span></span></button></div>';
-        }
-        var list = STAFF.filter(function (s) { return s.floor === state.floor; });
-        var extra = '';
-        if (state.floor === 1) {
-            extra = '<button type="button" class="mcard" data-act="select" data-id="tm" aria-pressed="' + (state.selected === 'tm') + '">' +
-                '<span class="mfig">' + avatar(LEAD.look) + '</span><span class="mtxt"><span class="mname">مدير الفريق</span>' +
-                '<span class="mstate">دور تنسيقي (واجهة)</span><span class="mtask">مكتب مسمّى، لا يشغله أحد اليوم</span></span></button>' +
-                '<div class="mcard" style="cursor:default;border-style:dashed"><span class="mtxt"><span class="mname">مكتب شاغر</span>' +
-                '<span class="mtask">بلا موظف — لم يُشغَل بعد</span></span></div>';
-        }
-        return '<div class="mcards only-narrow">' + list.map(function (s) {
-            var p = plateFor(s);
-            return '<button type="button" class="mcard" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
-                '<span class="mfig">' + avatar(s.look) + '</span><span class="mtxt">' +
-                '<span class="mname">' + esc(s.short) + '</span>' +
-                '<span class="mstate">' + esc(p.label) + '</span>' +
-                '<span class="mtask">' + esc(p.task || 'بلا تكليف مسجّل') + '</span></span></button>';
-        }).join('') + extra + '</div>';
+        });
+        out += '<h3 class="sub only-narrow">قاعة الاجتماعات وباحة الاستراحة</h3><div class="mcards only-narrow">' +
+            '<div class="mcard" style="cursor:default"><span class="mtxt"><span class="mname">قاعة الاجتماعات</span>' +
+            '<span class="mtask">طاولة اجتماعات في قسم منفصل — عرض الحالة من صفحة الاجتماعات</span></span></div>' +
+            '<div class="mcard" style="cursor:default"><span class="mtxt"><span class="mname">باحة الاستراحة</span>' +
+            '<span class="mtask">أريكتان وطاولة صغيرة في ركن المقر</span></span></div></div>';
+        return out;
     }
 
     function homeHTML() {
-        var cards = tilesFor(state.floor).filter(function (t) { return t.kind === 'staff'; }).map(function (t) {
-            var s = t.staff, p = plateFor(s);
+        var cards = STAFF.map(function (s) {
+            var p = plateFor(s);
             return '<button type="button" class="card-btn" data-act="select" data-id="' + s.id + '" aria-pressed="' + (state.selected === s.id) + '">' +
-                '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task.slice(0, 44)) : '') + '</span>' + tag(s.state) + '</button>';
+                '<span class="t">' + esc(s.short) + (p.task ? ' — ' + esc(p.task) : '') + '</span>' + tag(s.state) + '</button>';
         }).join('');
 
         return '<div class="callout"><strong>الموظفون شخصيات تنظيمية، لا وكلاء</strong>' +
             '<p>كل تغيير في حالة التكليف يسجّله المدير بيده هنا، والمقر لا ينفذ أي عمل في المنصة. ما يظهر في السجل هو ما حدث فقط.</p></div>' +
 
             '<h2 class="group">المقر</h2>' +
-            '<div class="floors" role="tablist" aria-label="الطوابق">' +
-            [[3, 'مكتب المدير'], [2, 'الطابق الثاني'], [1, 'الطابق الأول'], [0, 'الأرضي']].map(function (f) {
-                return '<button type="button" role="tab" class="floor-tab" aria-selected="' + (state.floor === f[0]) + '" data-act="floor" data-f="' + f[0] + '">' + f[1] + '</button>';
+            '<div class="floors" role="tablist" aria-label="أقسام المقر">' +
+            window.HQScene.ZONES.map(function (z) {
+                return '<button type="button" role="tab" class="floor-tab" aria-selected="' + (state.focus === z.key) + '" data-act="focus" data-f="' + z.key + '">' + esc(z.label) + '</button>';
             }).join('') + '</div>' +
 
-            '<div class="stage only-wide" id="stage">' + sceneHTML() +
+            '<div class="stage only-wide" id="stage">' + sceneHTML() + brandHTML() +
             '<div class="zoom"><button type="button" data-act="zoom" data-z="1" aria-label="تكبير">+</button>' +
             '<button type="button" data-act="zoom" data-z="-1" aria-label="تصغير">−</button></div>' +
-            '<p class="floorlabel">' + esc(floorLabel()) + '</p>' +
-            '<p class="hint">اسحب لتدوير المقر، واضغط على أي شخصية لتفتح بطاقتها. الاسم والحالة والمهمة قراءة حقيقية من التكليفات المسجلة، وحركة التنقل بين المكاتب توضيحية.</p></div>' +
+            '<p class="hint">اسحب لتحريك المقر، واضغط على أي لافتة أو شخصية لتفتح بطاقتها. الاسم والحالة والمهمة فوق كل مكتب قراءة حقيقية من التكليفات المسجلة.</p></div>' +
             mobileCards() +
-            '<p class="muted only-narrow">نسخة الهاتف: اختر الطابق ثم الموظف لعرض بطاقته.</p>' +
+            '<p class="muted only-narrow">نسخة الهاتف: قائمة الموظفين بالحالة والمهمة، بلا مشهد ثلاثي الأبعاد.</p>' +
 
             '<div class="grid2">' + cards + '</div>' +
 
@@ -454,7 +399,7 @@
         if (!s) return '';
         var isStaff = !!staffById(s.id);
         var p = isStaff ? plateFor(s) : null;
-        var floorName = s.floor === 1 ? 'الطابق الأول' : s.floor === 2 ? 'الطابق الثاني' : 'الطابق الثالث';
+        var floorName = window.HQScene.zoneLabel(window.HQScene.zoneOf(s.id));
         var head =
             '<div class="person-head"><span class="badge">' + (s.n || '★') + '</span>' +
             '<span class="pfig">' + avatar(s.look) + '</span>' +
@@ -516,6 +461,7 @@
                 '<div><dt>المطلوب</dt><dd>' + esc(a.brief || 'لم يُكتب') + '</dd></div>' +
                 '<div><dt>المخرجات</dt><dd>' + esc(a.outputs || 'لم تُكتب') + '</dd></div>' +
                 '</dl>' +
+                (a.audio ? '<p class="muted">تسجيل صوتي مرفق باسم: ' + esc(a.audio) + '</p>' : '') +
                 (a.delivery ? '<div class="callout"><strong>تسليم مسجّل</strong><p>' + esc(a.delivery.note) + ' — ' + esc(fmt(a.delivery.at.slice(0, 10))) + '</p></div>' : '') +
                 (a.review ? '<div class="callout"><strong>' + (a.review.decision === 'accepted' ? 'قرار: قبول' : 'قرار: إرجاع') + '</strong><p>' + esc(a.review.comment || 'بلا تعليق') + '</p></div>' : '') +
                 '<ol class="history">' + a.history.map(function (h) {
@@ -586,6 +532,7 @@
             '<label class="field"><span>الأولوية</span><select data-ndraft="priority">' +
             ['عادي', 'مهم', 'عاجل'].map(function (x) { return '<option' + (nt.priority === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') +
             '</select></label></div>' +
+            micRowHTML() +
             '<div class="row-btns"><button type="button" class="btn" data-act="assign-direct">أسند مباشرة</button></div>' +
             (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '') +
             (state.msg ? '<p class="okmsg">' + esc(state.msg) + '</p>' : '') +
@@ -692,24 +639,153 @@
             }).join('') + '</ol>' : '<div class="callout"><strong>فارغ</strong><p>لم يُسجّل أي نشاط بعد. أنشئ تكليفاً أو حرّك حالة واحدة ليظهر هنا.</p></div>');
     }
 
+    /* -------------------------------------------------------- الاجتماعات */
+
+    function lastActivityOf(st) {
+        var best = null;
+        assignments.forEach(function (a) {
+            if (a.staffId !== st.id) return;
+            (a.history || []).forEach(function (h) {
+                if (!best || h.at > best.at) best = { at: h.at, label: h.label };
+            });
+        });
+        return best ? best.label + ' — ' + fmt(best.at.slice(0, 10)) : 'لا نشاط مسجّل';
+    }
+
+    function meetingHTML() {
+        var staff = STAFF.map(function (st) { return { st: st, p: plateFor(st) }; });
+        var here = staff.filter(function (x) { return x.p.cls === 'busy' || x.p.cls === 'wait'; }).length;
+
+        var head = '<h2 class="group">الاجتماعات</h2>' +
+            '<div class="callout"><strong>عرض حالة فقط — لا حوار</strong>' +
+            '<p>الموظفون لا يتكلمون ولا يجيبون في هذا الاجتماع: ما يظهر هنا هو ما سجّلته أنت من تكليفات وحالات. لا يوجد وكيل ذكاء اصطناعي في المقر.</p></div>' +
+            '<div class="panel"><div class="row-btns">' +
+            '<button type="button" class="btn" data-act="meet-all">اجتماع عام — ناد الجميع</button>' +
+            '<label class="field" style="max-width:280px"><span>استدعاء موظف</span>' +
+            '<select data-ndraft="meetStaff">' + staffOptions(state.meetStaff, false) + '</select></label>' +
+            '<button type="button" class="btn secondary" data-act="summon">استدعِ الموظف</button>' +
+            '</div></div>';
+
+        if (!state.meetMode) {
+            return head + '<p class="muted">اختر «اجتماع عام» لجدول الفريق كاملاً، أو «استدعاء موظف» لبطاقة موظف واحد ومهامه.</p>';
+        }
+
+        if (state.meetMode === 'one') {
+            return head + '<h3 class="sub">الموظف المستدعى</h3>' + personHTML(entity(state.meetStaff));
+        }
+
+        var rows = staff.map(function (x) {
+            var open = assignments.filter(function (a) {
+                return a.staffId === x.st.id && a.status !== 'approved' && a.status !== 'cancelled';
+            });
+            return '<tr>' +
+                '<td><b>' + esc(x.st.short) + '</b><br><span class="muted">' + esc(x.st.office) + '</span></td>' +
+                '<td><span class="st ' + x.p.cls + '">' + esc(x.p.label) + '</span></td>' +
+                '<td>' + (open.length ? open.map(function (a) {
+                    return esc(a.title) + ' <span class="status ' + STATUS[a.status].cls + '">' + STATUS[a.status].label + '</span>';
+                }).join('<br>') : '<span class="muted">لا مهمة مفتوحة</span>') + '</td>' +
+                '<td class="muted">' + esc(lastActivityOf(x.st)) + '</td>' +
+                '</tr>';
+        }).join('');
+
+        return head +
+            '<h3 class="sub">جدول الاجتماع العام — ' + here + ' من ' + STAFF.length + ' عليهم تكليف</h3>' +
+            '<div class="tablewrap"><table class="meet"><thead><tr>' +
+            '<th>الموظف</th><th>الحالة</th><th>المهام المفتوحة</th><th>آخر نشاط مسجّل</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<p class="muted">«آخر نشاط» هو آخر سطر مسجّل في تاريخ مهام الموظف. الجدول يُقرأ من البيانات المحفوظة في هذا المتصفح.</p>';
+    }
+
+    /* --------------------------------------------------- الإدخال الصوتي */
+
+    var recognition = null, micBase = '';
+
+    function micSupported() {
+        return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function stopMic() {
+        try { if (recognition) recognition.stop(); } catch (e) {}
+        recognition = null; state.micOn = false; micBase = '';
+    }
+
+    function toggleMic() {
+        if (state.micOn) { stopMic(); state.micErr = ''; render(); return; }
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { state.micErr = 'الإدخال الصوتي غير مدعوم في هذا المتصفح. اكتب النص أو أرفق تسجيلاً.'; render(); return; }
+        var target = state.micTarget || 'title';
+        micBase = (state.newTask[target] || '').trim();
+        try {
+            recognition = new SR();
+            recognition.lang = 'ar-MA';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.onresult = function (e) {
+                var all = '';
+                for (var i = 0; i < e.results.length; i++) all += e.results[i][0].transcript + ' ';
+                var val = (micBase ? micBase + ' ' : '') + all.trim();
+                state.newTask[target] = val;
+                var el = document.querySelector('[data-ndraft="' + target + '"]');
+                if (el) el.value = val;
+            };
+            recognition.onerror = function (ev) {
+                state.micErr = 'توقف التسجيل: ' + (ev.error || 'خطأ في الميكروفون');
+                state.micOn = false; recognition = null; render();
+            };
+            recognition.onend = function () { state.micOn = false; recognition = null; render(); };
+            recognition.start();
+            state.micOn = true; state.micErr = '';
+            render();
+        } catch (err) {
+            state.micErr = 'تعذّر تشغيل الميكروفون. تحقّق من إذن المتصفح.';
+            state.micOn = false; render();
+        }
+    }
+
+    function micRowHTML() {
+        if (!micSupported()) {
+            return '<div class="microw"><label class="field"><span>إرفاق تسجيل صوتي (يُحفظ مع التكليف، بلا تحويل إلى نص)</span>' +
+                '<input type="file" accept="audio/*" data-audio></label>' +
+                '<p class="muted">الإدخال الصوتي المباشر غير مدعوم في هذا المتصفح: اكتب النص، أو أرفق تسجيلاً يُحفظ مع التكليف.</p></div>';
+        }
+        return '<div class="microw">' +
+            '<button type="button" class="btn secondary mic' + (state.micOn ? ' on' : '') + '" data-act="mic">' +
+            '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-6 6.9V21h-2v-2.1A7 7 0 0 1 5 12h2a5 5 0 0 0 10 0z" fill="currentColor"/></svg>' +
+            (state.micOn ? 'أوقف التسجيل' : 'تكلّم بالميكروفون') + '</button>' +
+            '<label class="field micdest"><span>يُكتب في</span><select data-mictarget>' +
+            '<option value="title"' + (state.micTarget === 'title' ? ' selected' : '') + '>العنوان</option>' +
+            '<option value="brief"' + (state.micTarget === 'brief' ? ' selected' : '') + '>المطلوب</option>' +
+            '</select></label>' +
+            '<p class="muted">يتعرّف المتصفح على العربية (ar-MA) بلا خدمة مدفوعة. راجع النص بعد الكلام، ثم أسند.</p>' +
+            (state.micErr ? '<p class="error">' + esc(state.micErr) + '</p>' : '') +
+            '</div>';
+    }
+
     /* ------------------------------------------------------------- العرض */
 
     function render() {
         var c = counts();
         var view = state.view;
-        var body = view === 'tasks' ? tasksHTML() : view === 'board' ? boardHTML() : view === 'log' ? logHTML() : homeHTML();
+        var body = view === 'tasks' ? tasksHTML() : view === 'board' ? boardHTML() : view === 'log' ? logHTML() : view === 'meeting' ? meetingHTML() : homeHTML();
 
-        var nav = [['home', '#/', 'المقر'], ['tasks', '#/tasks', 'التكليفات'], ['board', '#/board', 'لوحة المدير'], ['log', '#/log', 'سجل النشاط']]
+        var nav = [['home', '#/', 'المقر'], ['tasks', '#/tasks', 'التكليفات'], ['meeting', '#/meeting', 'الاجتماعات'], ['board', '#/board', 'لوحة المدير'], ['log', '#/log', 'سجل النشاط']]
             .map(function (t) {
                 return '<a href="' + t[1] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + '</a>';
             }).join('');
 
         document.getElementById('app').innerHTML =
-            '<div class="wrap">' +
-            '<header class="head"><h1>مقر تَدَبُّر الافتراضي</h1>' +
-            '<p class="fact">مفتوح: ' + c.open + ' · بانتظار قرارك: ' + c.wait + '</p>' +
-            '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p></header>' +
+            '<header class="topbar"><div class="tb">' +
+            '<div class="brandrow">' +
+            '<img class="logoimg" src="assets/logo.webp" alt="شعار منصة تَدَبُّر">' +
+            '<div class="titles"><h1>المقر الإداري الافتراضي</h1>' +
+            '<p class="sub">منصة تَدَبُّر · نغم القيم واللسان التدبّري</p></div>' +
+            '<div class="facts"><span class="fchip">مفتوح: ' + c.open + '</span>' +
+            '<span class="fchip wait">بانتظار قرارك: ' + c.wait + '</span></div>' +
+            '</div>' +
             '<nav class="tabs" aria-label="أقسام المقر">' + nav + '</nav>' +
+            '</div></header>' +
+            '<div class="wrap">' +
+            (view === 'home' ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
             '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات والنقل والتبادل واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
             '</div>';
@@ -721,18 +797,18 @@
     /* ------------------------------------------------------------ التفاعل */
 
     function attachDrag(stage) {
-        var dragging = false, startX = 0, startYaw = 0;
+        var dragging = false, sx = 0, sy = 0, px = 0, py = 0;
         stage.addEventListener('pointerdown', function (e) {
             if (e.target.closest('button')) return;
-            dragging = true; startX = e.clientX; startYaw = state.yaw;
+            dragging = true; sx = e.clientX; sy = e.clientY; px = state.pan.x; py = state.pan.y;
             if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
         });
         stage.addEventListener('pointermove', function (e) {
             if (!dragging) return;
-            var next = startYaw + (e.clientX - startX) * 0.35;
-            state.yaw = Math.max(-60, Math.min(60, Math.round(next)));
-            var world = stage.querySelector('.world');
-            if (world) world.style.setProperty('--yaw', state.yaw + 'deg');
+            state.pan.x = Math.max(-620, Math.min(620, px + (e.clientX - sx)));
+            state.pan.y = Math.max(-460, Math.min(460, py + (e.clientY - sy)));
+            var cam = stage.querySelector('.camera');
+            if (cam) { cam.style.setProperty('--panx', state.pan.x + 'px'); cam.style.setProperty('--pany', state.pan.y + 'px'); }
         });
         function stop() { dragging = false; }
         stage.addEventListener('pointerup', stop);
@@ -750,7 +826,16 @@
         if (name !== 'assign' && name !== 'assign-direct') { state.error = ''; }
         if (name !== 'assign-direct') { state.msg = ''; }
 
-        if (name === 'floor') { state.floor = parseInt(el.getAttribute('data-f'), 10); state.selected = null; render(); }
+        if (name === 'focus') {
+            var f = el.getAttribute('data-f');
+            state.focus = f;
+            var off = window.HQScene.focusOffset(f);
+            state.pan = { x: off.x, y: off.y }; state.zoom = off.zoom;
+            render();
+        }
+        else if (name === 'meet-all') { state.meetMode = 'all'; state.selected = null; render(); }
+        else if (name === 'summon') { state.meetMode = 'one'; state.selected = state.meetStaff; render(); }
+        else if (name === 'mic') { toggleMic(); }
         else if (name === 'zoom') {
             state.zoom = Math.max(0.68, Math.min(1.3, Math.round((state.zoom + (el.getAttribute('data-z') === '1' ? 0.08 : -0.08)) * 100) / 100));
             var world = document.querySelector('.world');
@@ -783,6 +868,7 @@
             due: draft.due || iso(7),
             priority: draft.priority || 'عادي',
             staffId: staffId,
+            audio: (draft.audio || ''),
             status: 'assigned',
             history: [{ at: nowISO(), label: 'أُنشئ التكليف وأُسند إلى ' + (s ? s.short : 'موظف') }]
         };
@@ -912,6 +998,7 @@
         if (h.indexOf('/tasks') === 0) state.view = 'tasks';
         else if (h.indexOf('/board') === 0) state.view = 'board';
         else if (h.indexOf('/log') === 0) state.view = 'log';
+        else if (h.indexOf('/meeting') === 0) state.view = 'meeting';
         else state.view = 'home';
         state.error = '';
         state.msg = '';
@@ -942,8 +1029,17 @@
         var el = e.target;
         var d1 = el.getAttribute('data-draft');
         if (d1) { state.draft[d1] = el.value; return; }
+        if (el.hasAttribute('data-mictarget')) { state.micTarget = el.value; return; }
+        if (el.hasAttribute('data-audio')) {
+            var f = el.files && el.files[0];
+            state.newTask.audio = f ? f.name : '';
+            return;
+        }
         var d2 = el.getAttribute('data-ndraft');
-        if (d2) { state.newTask[d2] = el.value; }
+        if (d2) {
+            if (d2 === 'meetStaff') { state.meetStaff = el.value; return; }
+            state.newTask[d2] = el.value;
+        }
     });
 
     window.addEventListener('hashchange', route);
