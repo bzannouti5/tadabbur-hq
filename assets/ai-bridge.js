@@ -254,7 +254,12 @@
     }
 
     function toggleRecording() {
-        if (liveMeeting) return;
+        if (liveMeeting) { liveMeeting.send(); return; }
+        if (authed() && /^#\/meeting(?:$|[/?])/.test(location.hash)) {
+            var ended = document.getElementById('hq-live-room'); if (ended) ended.remove();
+            var panel = document.getElementById('hq-meet'); if (panel) panel.remove();
+            beginLiveMeeting(); return;
+        }
         if (!authed() || micPending) return;
         var b = document.getElementById('hq-mic');
         if (rec && rec.state === 'recording') { rec.stop(); return; }
@@ -488,10 +493,11 @@
             '<div id="hq-live-review" hidden style="background:#fff8e8;border:1px solid #eddbb2;padding:8px;border-radius:8px;margin-bottom:8px">' +
             '<div id="hq-live-preview" style="overflow-wrap:anywhere"></div><small id="hq-live-low" hidden>التفريغ قصير؛ تأكّد منو إلا ما عطاش المعنى الصحيح.</small>' +
             '<textarea id="hq-live-edit" hidden maxlength="1600" rows="3" aria-label="صحح المداخلة" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' +
-            '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" data-live="edit">صلّح</button>' +
-            '<button type="button" data-live="send" hidden>صيفط للوكلاء</button><button type="button" data-live="discard">ما تصيفطش</button></div></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><button type="button" data-live="edit">صلّح</button>' +
+            '<button type="button" data-live="raw" hidden>شوف الخام</button><button type="button" data-live="send" hidden>صيفط للوكلاء</button><button type="button" data-live="discard">ما تصيفطش</button></div><div id="hq-live-raw" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;color:#60491e;margin-top:6px"></div></div>' +
             '<div id="hq-live-log" role="log" aria-label="نص المداخلات" style="min-height:85px;max-height:47vh;overflow:auto;padding-inline:2px"></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' +
+            '<button type="button" data-live="send-audio" disabled>وقف التسجيل وصيفط</button>' +
             '<button type="button" data-live="stop" disabled>وقّف القراية</button>' +
             '<button type="button" data-live="replay" disabled>عاود آخر الردود</button>' +
             '<button type="button" data-live="end">سالي الاجتماع</button></div>';
@@ -504,7 +510,7 @@
         document.body.appendChild(box);
         var state = box.querySelector('#hq-live-state'), logPane = box.querySelector('#hq-live-log');
         var warn = box.querySelector('#hq-live-warning'), stopBtn = box.querySelector('[data-live=stop]');
-        var replayBtn = box.querySelector('[data-live=replay]');
+        var replayBtn = box.querySelector('[data-live=replay]'), sendAudio=box.querySelector('[data-live=send-audio]');
         var review=box.querySelector('#hq-live-review'), input=box.querySelector('#hq-live-edit'), reviewTimer=0;
         var audio, stream, source, pcmNode, muted, parts=[], sampleCount=0, sentSpeech=false, phase='permission';
         var lastSpeech=0, firstSpeech=0, above=0, audioEpoch=0;
@@ -539,12 +545,12 @@
             liveMeeting = null;
             if (close === true) { box.remove(); return; }
             status('الاجتماع تسالى، والميكرو تسد.');
-            stopBtn.disabled = replayBtn.disabled = true;
+            stopBtn.disabled = replayBtn.disabled = sendAudio.disabled = true;
             box.querySelector('[data-live=end]').textContent = 'سدّ';
         }
         function quit() { stop(true); }
         function hidden() { if (document.hidden) stop(false); }
-        liveMeeting = { stop:stop };
+        liveMeeting = { stop:stop, send:function(){finishAudio(true);} };
         window.addEventListener('pagehide',quit);
         document.addEventListener('visibilitychange',hidden);
 
@@ -553,7 +559,8 @@
             resetDraft(); parts=[]; sampleCount=0;
             phase='listening'; above=firstSpeech=lastSpeech=0; sentSpeech=false;
             stream.getAudioTracks().forEach(function(t){t.enabled=true;});
-            status('كنسمع… هضر، وسكت باش يتحوّل كلامك لنص.');
+            sendAudio.disabled=false;
+            status('كنسمع… هضر وسكت، أو دوس «وقف التسجيل وصيفط».');
             replayBtn.disabled=!last.length||!liveSpeakerReady();
         }
         function toWav(blocks, total, rate) {
@@ -581,15 +588,18 @@
             for(var i=0;i<block.length;i++) sum+=block[i]*block[i];
             parts.push(block); sampleCount+=block.length;
             if(Math.sqrt(sum/block.length)>=0.014) {
-                if(++above>=2){if(!sentSpeech) firstSpeech=now;sentSpeech=true;lastSpeech=now;}
+                if(++above>=2){if(!sentSpeech){firstSpeech=now;status('كنسجّل… سكت أو دوس «وقف التسجيل وصيفط».');}sentSpeech=true;lastSpeech=now;}
             } else above=0;
             if(!sentSpeech) while(parts.length>1&&sampleCount-parts[0].length>rate*.65){sampleCount-=parts.shift().length;}
-            if(sentSpeech&&(now-lastSpeech>=1200||now-firstSpeech>28000)) {
-                phase='submitting'; status('كنحوّل كلامك لنص…');
-                stream.getAudioTracks().forEach(function(t){t.enabled=false;});
-                var wav=toWav(parts,sampleCount,rate); parts=[];sampleCount=0;
-                submit(wav);
-            }
+            if(sentSpeech&&(now-lastSpeech>=1200||now-firstSpeech>28000)) finishAudio(false);
+        }
+        function finishAudio(manual) {
+            if(ended||phase!=='listening') return;
+            if(sampleCount<(audio.sampleRate*.2)) { notice('هضر شوية قبل ما تصيفط.'); return; }
+            phase='submitting'; sendAudio.disabled=true; status('كنحوّل كلامك لنص…');
+            stream.getAudioTracks().forEach(function(t){t.enabled=false;});
+            var wav=toWav(parts,sampleCount,audio.sampleRate); parts=[];sampleCount=0;
+            submit(wav,manual);
         }
         function bounded(text, n) { return String(text || '').trim().slice(0,n); }
         function noVoiceNotice() { notice('القراءة العربية ما متوفراش هنا. الردود باقية مكتوبة؛ فالتطبيق ثبّت صوت عربي محلي من إعدادات تحويل النص لكلام.'); }
@@ -611,7 +621,7 @@
             if (!done) notice('تعذّر تشغيل الصوت العربي. الردود باقية فالمحضر، وتقدر تعاود المحاولة.');
             listen();
         }
-        async function submit(blob) {
+        async function submit(blob,manual) {
             if (blob.size<800) { listen(); return; }
             var timeout;
             try {
@@ -620,15 +630,18 @@
                 var rx=await fetch(API+'/transcribe?lang=ar&mode=darija',{method:'POST',body:blob,signal:request.signal});
                 var tr=await rx.json();
                 if (ended) return;
-                var text=rx.ok&&tr.ok&&bounded(tr.text,1600);
+                if (!rx.ok||!tr.ok) throw Error('asr');
+                var text=bounded(tr.text,1600);
                 if (!text) { notice('ما تفهماتش هاد المداخلة. هضر بشوية وعاود.'); listen(); return; }
-                notice(''); showDraft(text);
+                notice(''); showDraft(text,bounded(tr.raw,1600),manual);
             } catch (e) {
-                if (!ended) { notice('تقطع الاتصال أثناء التفريغ. الميكرو رجع كيسمع.'); listen(); }
+                if (!ended) { notice('ما قدرتش نصيفط المداخلة: التفريغ ما خدمش. عاود جرّب.'); listen(); }
             } finally { clearTimeout(timeout); if(currentRequest===request) currentRequest=null; }
         }
-        function showDraft(text) {
+        function showDraft(text,raw,manual) {
             phase='preview'; review.hidden=false;
+            var rawPane=box.querySelector('#hq-live-raw');rawPane.hidden=true;rawPane.textContent=raw ? 'التفريغ الخام: '+raw : '';
+            box.querySelector('[data-live=raw]').hidden=!raw;box.querySelector('[data-live=raw]').textContent='شوف الخام';
             input.hidden=true; input.value=text;
             box.querySelector('[data-live=edit]').hidden=false;
             box.querySelector('[data-live=send]').hidden=true;
@@ -636,6 +649,7 @@
             box.querySelector('#hq-live-preview').hidden=false;
             box.querySelector('#hq-live-low').hidden=text.length>=14 && text.split(/\s+/).length>=3;
             replayBtn.disabled=true;
+            if(manual){sendDraft();return;}
             status('الإرسال تلقائياً فـ3 ثواني. دوس «صلّح» إلا بغيتي تعدّل النص.');
             reviewTimer=setTimeout(function(){if(phase==='preview')sendDraft();},3000);
         }
@@ -643,11 +657,12 @@
             if(ended||(phase!=='preview'&&phase!=='editing'))return;
             var text=bounded(input.value,1600);
             if(!text){status('كتب المداخلة، أو دوس «ما تصيفطش».');return;}
-            phase='thinking'; resetDraft(); line('مداخلتك',text); status('الوكلاء كيفكّرو…');
+            phase='thinking'; resetDraft(); line('مداخلتك',text); status('كنصيفط المداخلة…');
             var request=new AbortController();currentRequest=request;
             var timeout=setTimeout(function(){request.abort();},60000);
             try {
                 var before=recent.length ? '\nسياق المداخلات والردود السابقة (للمرجع فقط):\n'+recent.join('\n').slice(-1150) : '';
+                var sending=setTimeout(function(){if(!ended&&phase==='thinking')status('الوكلاء كيفكّرو…');},700);
                 var r=await fetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
                     agentIds:staff.map(function(x){return x.id;}), title:'اجتماع مباشر · المداخلة '+(++captured),
                     brief:'جاوب المداخلة الحالية من تخصصك بواحد أو جوج جمل قصيرة بالدارجة المغربية أو العربية الواضحة، بلا لوائح.\nالمداخلة الحالية: '+text+before
@@ -666,17 +681,22 @@
                 else if (!liveSpeakerReady()) { noVoiceNotice(); listen(); }
                 else { play(last); }
             } catch (e) {
-                if (!ended) { notice('تقطع الاتصال أو تعذّر الجواب. الميكرو رجع كيسمع، وتقدر تعاود.'); listen(); }
-            } finally { clearTimeout(timeout); currentRequest=null; }
+                if (!ended) { notice('ما قدرتش نصيفط المداخلة أو نجيب الردود. عاود جرّب.'); listen(); }
+            } finally { clearTimeout(timeout); clearTimeout(sending); if(currentRequest===request)currentRequest=null; }
         }
         box.addEventListener('click',function(e){
             var action=e.target.getAttribute('data-live');
-            if (action==='edit'&&phase==='preview') {
+            if ((action==='edit'||action==='raw')&&phase==='preview') {
                 clearTimeout(reviewTimer); phase='editing';input.hidden=false;
-                box.querySelector('#hq-live-preview').hidden=true;e.target.hidden=true;
+                box.querySelector('#hq-live-preview').hidden=true;box.querySelector('[data-live=edit]').hidden=true;
                 box.querySelector('[data-live=send]').hidden=false;
                 status('الإرسال موقوف. صلّح النص ومن بعد دوس «صيفط للوكلاء».');input.focus();
             }
+            if (action==='raw'&&phase==='editing') {
+                var rawPane=box.querySelector('#hq-live-raw');rawPane.hidden=!rawPane.hidden;
+                e.target.textContent=rawPane.hidden?'شوف الخام':'خبّي الخام';
+            }
+            if (action==='send-audio') finishAudio(true);
             if (action==='send') sendDraft();
             if (action==='discard'&&(phase==='editing'||phase==='preview')) listen();
             if (action==='end') { if (ended) box.remove(); else stop(false); }
@@ -684,7 +704,7 @@
                 ++audioEpoch; cancelLiveVoice(); stopBtn.disabled=true; listen();
             }
             if (action==='replay' && phase==='listening' && last.length && liveSpeakerReady()) {
-                phase='replaying';parts=[];sampleCount=0;
+                phase='replaying';parts=[];sampleCount=0;sendAudio.disabled=true;
                 stream.getAudioTracks().forEach(function(t) { t.enabled=false; });
                 play(last);
             }
