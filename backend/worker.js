@@ -156,6 +156,99 @@ async function recruit(env) {
     return pack;
 }
 
+
+/* ============================ Web Push (VAPID + aes128gcm) ============================ */
+
+const b64u = {
+    dec: (s) => {
+        let t = String(s).replace(/-/g, '+').replace(/_/g, '/');
+        while (t.length % 4) t += '=';
+        return Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    },
+    enc: (buf) => btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+};
+
+function cat() {
+    const parts = [];
+    let len = 0;
+    for (const a of arguments) { parts.push(a); len += a.length; }
+    const out = new Uint8Array(len);
+    let o = 0;
+    for (const a of parts) { out.set(a, o); o += a.length; }
+    return out;
+}
+
+async function hkdf(salt, ikm, info, len) {
+    const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, len * 8));
+}
+
+async function vapidAuth(endpoint, vapid) {
+    const aud = new URL(endpoint).origin;
+    const header = { typ: 'JWT', alg: 'ES256' };
+    const claims = { aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:tadabbur@example.com' };
+    const enc = (o) => b64u.enc(new TextEncoder().encode(JSON.stringify(o)));
+    const unsigned = enc(header) + '.' + enc(claims);
+    const key = await crypto.subtle.importKey('jwk', vapid.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned));
+    return 'vapid t=' + unsigned + '.' + b64u.enc(sig) + ', k=' + vapid.publicKey;
+}
+
+async function encryptPush(payloadStr, uaPublicB64, uaAuthB64) {
+    const uaPublic = b64u.dec(uaPublicB64);
+    const auth = b64u.dec(uaAuthB64);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const ephPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+    const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+
+    const prk = await hkdf(auth, shared, cat(new TextEncoder().encode('WebPush: info\x00'), uaPublic, ephPub), 32);
+    const cek = await hkdf(salt, prk, new TextEncoder().encode('Content-Encoding: aes128gcm\x00'), 16);
+    const nonce = await hkdf(salt, prk, new TextEncoder().encode('Content-Encoding: nonce\x00'), 12);
+
+    const data = cat(new TextEncoder().encode(payloadStr), new Uint8Array([2]));
+    const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, data));
+
+    const rs = new Uint8Array([0, 0, 16, 0]);
+    const idlen = new Uint8Array([65]);
+    return cat(salt, rs, idlen, ephPub, ct);
+}
+
+async function sendPush(env, sub, payload) {
+    const vapid = JSON.parse((await env.HQ_KV.get('vapid')) || 'null');
+    if (!vapid) return { ok: false, error: 'no_vapid' };
+    const body = await encryptPush(JSON.stringify(payload), sub.keys.p256dh, sub.keys.auth);
+    const res = await fetch(sub.endpoint, {
+        method: 'POST',
+        headers: {
+            'content-encoding': 'aes128gcm',
+            'content-type': 'application/octet-stream',
+            'ttl': '86400',
+            'authorization': await vapidAuth(sub.endpoint, vapid)
+        },
+        body
+    });
+    if (res.status === 404 || res.status === 410) {
+        try { await env.HQ_KV.delete('sub:' + sub.id); } catch (e) {}
+        return { ok: false, gone: true, status: res.status };
+    }
+    return { ok: res.ok, status: res.status };
+}
+
+async function pushAll(env, payload) {
+    const l = await env.HQ_KV.list({ prefix: 'sub:', limit: 1000 });
+    const out = [];
+    for (const k of l.keys) {
+        const raw = await env.HQ_KV.get(k.name);
+        if (!raw) continue;
+        try { out.push(await sendPush(env, JSON.parse(raw), payload)); }
+        catch (e) { out.push({ ok: false, error: '' + e }); }
+    }
+    return out;
+}
+
 export default {
     async scheduled(event, env, ctx) {
         ctx.waitUntil(recruit(env));
@@ -213,6 +306,14 @@ export default {
                     title: rec.title, delivery: rec.delivery, ms: rec.ms
                 }), { expirationTtl: 10368000 });
             } catch (x) {}
+            try {
+                await pushAll(e, {
+                    title: g.title + ' سلّم نتيجة',
+                    body: String(rec.delivery).slice(0, 140),
+                    taskId: rec.id,
+                    title2: b.title
+                });
+            } catch (x) {}
             return J({ ok: true, task: rec });
         }
 
@@ -230,6 +331,27 @@ export default {
         if (u.pathname === '/task') {
             const v = await e.HQ_KV.get('task:' + u.searchParams.get('id'));
             return v ? J({ ok: true, task: JSON.parse(v) }) : J({ ok: false, error: 'not_found' }, 404);
+        }
+
+        if (u.pathname === '/vapid-public') {
+            const vapid = JSON.parse((await e.HQ_KV.get('vapid')) || 'null');
+            return J({ ok: !!vapid, publicKey: vapid ? vapid.publicKey : null });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/subscribe') {
+            const b = await r.json();
+            const sub = b.subscription || b;
+            if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+                return J({ ok: false, error: 'bad_subscription' }, 400);
+            }
+            const id = 's-' + Date.now().toString(36);
+            await e.HQ_KV.put('sub:' + id, JSON.stringify({ id, endpoint: sub.endpoint, keys: sub.keys, at: new Date().toISOString() }), { expirationTtl: 10368000 });
+            return J({ ok: true, id });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/push-test') {
+            const res = await pushAll(e, { title: 'مقر تَدَبُّر', body: 'تجربة إشعار: الوكيل جاهز', taskId: 'test' });
+            return J({ ok: true, results: res });
         }
 
         if (u.pathname === '/proposals') {
