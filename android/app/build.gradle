@@ -8,8 +8,8 @@ android {
         applicationId 'ma.tadabbur.hq'
         minSdk 23
         targetSdk 34
-        versionCode 7
-        versionName '1.6'
+        versionCode 8
+        versionName '1.7'
 
         // Filled in from the Firebase/Google Cloud console: the Web client ID of the
         // tadabbur-platform project. Empty until Main provides it; the app then behaves like v1.4.

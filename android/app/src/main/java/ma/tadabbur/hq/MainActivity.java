@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "TadabburHQ";
     private static final String START_URL = "https://bzannouti5.github.io/tadabbur-hq/";
     private static final int BRAND = 0xFF0B5C3A;
-    private static final String APP_VERSION = "1.6";
+    private static final String APP_VERSION = "1.7";
     private static final String CHROME_UA =
             "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
@@ -64,6 +64,20 @@ public class MainActivity extends Activity {
     private android.speech.tts.TextToSpeech tts;
     private boolean arabicVoiceReady;
     private androidx.webkit.JavaScriptReplyProxy voiceStatusReply;
+    private String liveUtterance;
+    private androidx.webkit.JavaScriptReplyProxy liveUtteranceReply;
+
+    private void signalVoice(String id, boolean ok) {
+        runOnUiThread(() -> {
+            if (id == null || !id.equals(liveUtterance)) return;
+            androidx.webkit.JavaScriptReplyProxy dest = liveUtteranceReply;
+            liveUtterance = null;
+            liveUtteranceReply = null;
+            if (dest != null && web != null && isHQPage(web.getUrl())) {
+                dest.postMessage((ok ? "done:" : "error:") + id);
+            }
+        });
+    }
 
     private boolean isHQOrigin(Uri uri) {
         return uri != null && "https".equals(uri.getScheme())
@@ -122,19 +136,36 @@ public class MainActivity extends Activity {
                 if ("status".equals(action)) {
                     voiceStatusReply = reply;
                     reply.postMessage(arabicVoiceReady ? "ready" : "unavailable");
+                    reply.postMessage(arabicVoiceReady ? "sequence-ready" : "sequence-unavailable");
                 } else if ("stop".equals(action) && tts != null) {
                     tts.stop();
-                } else if ("speak".equals(action) && arabicVoiceReady && tts != null) {
+                } else if ("speak".equals(action)) {
                     String text = value.optString("text").trim();
-                    if (text.isEmpty() || text.length() > android.speech.tts.TextToSpeech.getMaxSpeechInputLength()) return;
-                    if (tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hq-delivery") != android.speech.tts.TextToSpeech.SUCCESS) {
-                        reply.postMessage("unavailable");
+                    String id = value.optString("id");
+                    boolean live = id.matches("live-[0-9]{1,12}");
+                    if (!arabicVoiceReady || tts == null || text.isEmpty()
+                            || text.length() > android.speech.tts.TextToSpeech.getMaxSpeechInputLength()) {
+                        if (live) reply.postMessage("error:" + id);
+                        return;
+                    }
+                    if (live) { liveUtterance = id; liveUtteranceReply = reply; }
+                    if (tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, live ? id : "hq-delivery")
+                            != android.speech.tts.TextToSpeech.SUCCESS) {
+                        if (live) signalVoice(id, false);
+                        else reply.postMessage("sequence-unavailable");
                     }
                 }
             } catch (org.json.JSONException ignored) { }
         });
         tts = new android.speech.tts.TextToSpeech(this, result -> getWindow().getDecorView().post(() -> {
             if (isDestroyed() || tts == null || result != android.speech.tts.TextToSpeech.SUCCESS) return;
+            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { signalVoice(id, true); }
+                @Override public void onError(String id) { signalVoice(id, false); }
+                @Override public void onError(String id, int errorCode) { signalVoice(id, false); }
+                @Override public void onStop(String id, boolean interrupted) { signalVoice(id, false); }
+            });
             java.util.Locale ar = new java.util.Locale("ar");
             if (tts.isLanguageAvailable(ar) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) {
                 java.util.Set<android.speech.tts.Voice> voices = tts.getVoices();
@@ -149,6 +180,7 @@ public class MainActivity extends Activity {
             }
             if (voiceStatusReply != null && web != null && isHQPage(web.getUrl())) {
                 voiceStatusReply.postMessage(arabicVoiceReady ? "ready" : "unavailable");
+                voiceStatusReply.postMessage(arabicVoiceReady ? "sequence-ready" : "sequence-unavailable");
             }
         }));
     }
@@ -211,6 +243,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 voiceStatusReply = null;
+                liveUtterance = null;
+                liveUtteranceReply = null;
                 if (tts != null) tts.stop();
             }
 
@@ -455,6 +489,8 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (pendingMic != null) { pendingMic.deny(); pendingMic = null; }
         voiceStatusReply = null;
+        liveUtterance = null;
+        liveUtteranceReply = null;
         if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         if (web != null) {
             web.loadUrl("about:blank");

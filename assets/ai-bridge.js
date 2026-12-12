@@ -254,6 +254,7 @@
     }
 
     function toggleRecording() {
+        if (liveMeeting) return;
         if (!authed() || micPending) return;
         var b = document.getElementById('hq-mic');
         if (rec && rec.state === 'recording') { rec.stop(); return; }
@@ -354,8 +355,13 @@
         if (window.TadabburNative && typeof TadabburNative.postMessage === 'function' && !observedBridge) {
             observedBridge = true;
             TadabburNative.onmessage = function (event) {
-                if (event.data === 'ready' || event.data === 'unavailable') {
-                    nativeVoice = event.data === 'ready';
+                if (typeof event.data !== 'string') return;
+                var status = event.data;
+                if (status === 'sequence-ready' || status === 'sequence-unavailable') nativeSequence = true;
+                var signal = /^(done|error):(.+)$/.exec(status);
+                if (signal && liveVoiceWait && signal[2] === liveVoiceWait.id) liveVoiceWait.finish(signal[1] === 'done');
+                if (/^(sequence-)?(ready|unavailable)$/.test(status)) {
+                    nativeVoice = status === 'ready' || status === 'sequence-ready';
                     refreshVoice();
                 }
             };
@@ -364,6 +370,7 @@
         refreshVoice();
     }
     function speak(text) {
+        if (liveMeeting) return;
         if (!authed() || !voiceAvailable()) return;
         if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') {
             TadabburNative.postMessage(JSON.stringify({ action: 'speak', text: text.slice(0, 3800) }));
@@ -414,6 +421,249 @@
 
     /* ============================ اجتماع الوكلاء ============================ */
 
+    /* اجتماع مباشر: دور للمدير، ثم دور للفريق. يبقى إذن الميكروفون مفتوحاً. */
+    var liveMeeting = null, liveVoiceSerial = 0, liveVoiceWait = null, nativeSequence = false;
+
+    function liveSpeakerReady() {
+        return voiceAvailable() && (!(window.TadabburNative || window.__TDB_APP_VERSION) || nativeSequence);
+    }
+
+    function cancelLiveVoice() {
+        if (liveVoiceWait) liveVoiceWait.finish(false);
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') {
+            TadabburNative.postMessage(JSON.stringify({ action: 'stop' }));
+        }
+    }
+
+    function liveSay(text) {
+        return new Promise(function (resolve) {
+            var id = 'live-' + (++liveVoiceSerial);
+            var wait = { id: id, finish: function (ok) {
+                if (liveVoiceWait !== wait) return;
+                clearTimeout(timeout);
+                liveVoiceWait = null;
+                resolve(ok);
+            } };
+            var timeout = setTimeout(function () { if (liveVoiceWait === wait) cancelLiveVoice(); }, 45000);
+            liveVoiceWait = wait;
+            try {
+                if (window.TadabburNative && nativeSequence) {
+                    TadabburNative.postMessage(JSON.stringify({action:'speak', id:id, text:text}));
+                } else {
+                    var voice = arabicVoice();
+                    if (!voice) { wait.finish(false); return; }
+                    var u = new SpeechSynthesisUtterance(text);
+                    wait.utterance = u;
+                    u.voice = voice;
+                    u.lang = voice.lang;
+                    u.onend = function () { wait.finish(true); };
+                    u.onerror = function () { wait.finish(false); };
+                    speechSynthesis.speak(u);
+                }
+            } catch (e) { wait.finish(false); }
+        });
+    }
+
+    function beginLiveMeeting() {
+        if (!authed() || liveMeeting) return;
+        var staff = (window.HQ && window.HQ.staff || []).slice(0, 10);
+        if (!staff.length) return;
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder || !AudioCtx) {
+            micHelp('الاجتماع الصوتي ما متاحش هنا. حلّ المقر فـChrome محدث أو استعمل الاجتماع المكتوب.'); return;
+        }
+        if (micPending || rec) { micHelp('حبس تسجيل التكليف قبل ما تبدا الاجتماع.'); return; }
+        micHelp('');
+        cancelLiveVoice();
+        var box = document.createElement('section');
+        box.dir = 'rtl';
+        box.id = 'hq-live-room';
+        box.setAttribute('aria-label', 'اجتماع مباشر');
+        box.style.cssText = 'position:fixed;inset-inline:8px;bottom:8px;z-index:10002;max-height:83vh;max-height:83dvh;display:flex;flex-direction:column;background:#fff;color:#183327;border:1px solid #b7cec0;border-radius:16px;box-shadow:0 12px 38px #143c2533;padding:14px;font:14px/1.65 Cairo,system-ui,sans-serif';
+        box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+            '<strong style="font-size:18px">اجتماع مباشر</strong><span style="color:#466256">' + staff.length + ' وكلاء</span></div>' +
+            '<p id="hq-live-state" role="status" style="background:#eaf5ee;color:#124e31;border-radius:10px;padding:8px 10px;margin:9px 0;font-weight:700">كنطلب إذن الميكرو…</p>' +
+            '<p id="hq-live-warning" hidden style="color:#654819;margin:0 0 7px"></p>' +
+            '<div id="hq-live-log" role="log" aria-label="نص المداخلات" style="min-height:85px;max-height:47vh;overflow:auto;padding-inline:2px"></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' +
+            '<button type="button" data-live="stop" disabled>وقّف القراية</button>' +
+            '<button type="button" data-live="replay" disabled>عاود آخر الردود</button>' +
+            '<button type="button" data-live="end">سالي الاجتماع</button></div>';
+        box.querySelectorAll('button').forEach(function (b) {
+            b.style.cssText = 'border:1px solid #bad0c3;background:#f5faf6;color:#143f2a;border-radius:8px;padding:7px 10px;font:inherit;cursor:pointer;min-height:40px';
+        });
+        var style = document.createElement('style');
+        style.textContent = '#hq-live-room button:disabled{opacity:.42;cursor:default}';
+        box.appendChild(style);
+        document.body.appendChild(box);
+        var state = box.querySelector('#hq-live-state'), logPane = box.querySelector('#hq-live-log');
+        var warn = box.querySelector('#hq-live-warning'), stopBtn = box.querySelector('[data-live=stop]');
+        var replayBtn = box.querySelector('[data-live=replay]');
+        var audio, stream, source, analyser, samples, interval, recorder, sentSpeech = false, phase = 'permission';
+        var lastSpeech = 0, firstSpeech = 0, segmentAt = 0, above = 0, audioEpoch = 0;
+        var ended = false, last = [], recent = [], captured = 0, currentRequest = null;
+        function status(text) { state.textContent = text; }
+        function notice(text) { warn.textContent = text; warn.hidden = !text; }
+        function line(who, text) {
+            var el = document.createElement('div');
+            el.style.cssText = 'border-bottom:1px solid #dfece4;padding:7px 4px;overflow-wrap:anywhere';
+            var h = document.createElement('b'); h.textContent = who;
+            var t = document.createElement('div'); t.textContent = text;
+            el.append(h,t); logPane.appendChild(el);
+            while (logPane.children.length > 60) logPane.firstChild.remove();
+            logPane.scrollTop = logPane.scrollHeight;
+            return el;
+        }
+        function stop(close) {
+            if (ended) return;
+            ended = true; phase = 'ended'; ++audioEpoch;
+            clearInterval(interval);
+            if (currentRequest) currentRequest.abort();
+            if (recorder && recorder.state !== 'inactive') recorder.stop();
+            if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+            if (source) source.disconnect();
+            if (audio && audio.state !== 'closed') audio.close().catch(function () {});
+            cancelLiveVoice();
+            window.removeEventListener('pagehide', quit);
+            document.removeEventListener('visibilitychange', hidden);
+            liveMeeting = null;
+            if (close === true) { box.remove(); return; }
+            status('الاجتماع تسالى، والميكرو تسد.');
+            stopBtn.disabled = replayBtn.disabled = true;
+            box.querySelector('[data-live=end]').textContent = 'سدّ';
+        }
+        function quit() { stop(true); }
+        function hidden() { if (document.hidden) stop(false); }
+        liveMeeting = { stop:stop };
+        window.addEventListener('pagehide',quit);
+        document.addEventListener('visibilitychange',hidden);
+
+        function makeSegment() {
+            var parts = [];
+            var type = ['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(function (x) {
+                return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x);
+            });
+            var r = type ? new MediaRecorder(stream,{mimeType:type}) : new MediaRecorder(stream);
+            recorder = r; segmentAt = performance.now();
+            r.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+            r.onerror = function (e) { if (!ended) { notice(micError(e.error)); stop(false); } };
+            r.onstop = function () {
+                if (ended) return;
+                if (phase === 'submitting' && r === recorder) {
+                    var blob = new Blob(parts,{type:r.mimeType || (parts[0] && parts[0].type) || 'application/octet-stream'});
+                    submit(blob);
+                }
+            };
+            r.start(250);
+        }
+        function listen() {
+            if (ended) return;
+            phase = 'listening'; above = firstSpeech = lastSpeech = 0; sentSpeech = false;
+            stream.getAudioTracks().forEach(function(t) { t.enabled=true; });
+            try { makeSegment(); } catch (e) { notice(micError(e)); stop(false); return; }
+            status('كنسمع… هضر، وسكت باش يبداو يجاوبوك.');
+            replayBtn.disabled = !last.length || !liveSpeakerReady();
+        }
+        function measure() {
+            if (phase !== 'listening' || !recorder || recorder.state !== 'recording') return;
+            analyser.getFloatTimeDomainData(samples);
+            var sum = 0;
+            for (var i=0;i<samples.length;i++) sum += samples[i]*samples[i];
+            var rms = Math.sqrt(sum/samples.length), now=performance.now();
+            if (rms >= 0.014) {
+                if (++above >= 3) { if (!sentSpeech) firstSpeech=now; sentSpeech=true; lastSpeech=now; }
+            } else above=0;
+            if (sentSpeech && (now-lastSpeech>=1200 || now-firstSpeech>28000)) {
+                phase='submitting'; status('كنحوّل كلامك لنص…'); recorder.stop();
+                stream.getAudioTracks().forEach(function(t) { t.enabled=false; });
+            } else if (!sentSpeech && above===0 && now-segmentAt>4500) {
+                recorder.stop();
+                try { makeSegment(); } catch (e) { notice(micError(e)); stop(false); }
+            }
+        }
+        function bounded(text, n) { return String(text || '').trim().slice(0,n); }
+        function noVoiceNotice() { notice('القراءة العربية ما متوفراش هنا. الردود باقية مكتوبة؛ فالتطبيق ثبّت صوت عربي محلي من إعدادات تحويل النص لكلام.'); }
+        async function play(items) {
+            phase='speaking';
+            var epoch=++audioEpoch;
+            replayBtn.disabled=true; stopBtn.disabled=false;
+            var done=true;
+            for (var i=0;i<items.length && !ended && epoch===audioEpoch;i++) {
+                var x=items[i];
+                status('وكيل ' + (i+1) + ' كيهضر: ' + x.who);
+                if (x.el && logPane.contains(x.el)) {
+                    logPane.scrollTop += x.el.getBoundingClientRect().top - logPane.getBoundingClientRect().top - 8;
+                }
+                if (!(await liveSay(x.who + '. ' + x.text))) { done=false; break; }
+            }
+            if (ended || epoch!==audioEpoch) return;
+            stopBtn.disabled=true;
+            if (!done) notice('تعذّر تشغيل الصوت العربي. الردود باقية فالمحضر، وتقدر تعاود المحاولة.');
+            listen();
+        }
+        async function submit(blob) {
+            if (blob.size<800) { listen(); return; }
+            var timeout;
+            try {
+                var request=new AbortController(); currentRequest=request;
+                timeout=setTimeout(function () { request.abort(); },60000);
+                var rx=await fetch(API+'/transcribe?lang=ar',{method:'POST',body:blob,signal:request.signal});
+                var tr=await rx.json();
+                if (ended) return;
+                var text=rx.ok&&tr.ok&&bounded(tr.text,1600);
+                if (!text) { notice('ما تفهماتش هاد المداخلة. هضر بشوية وعاود.'); listen(); return; }
+                notice(''); line('مداخلتك',text); status('الوكلاء كيفكّرو…');
+                var before=recent.length ? '\nسياق المداخلات والردود السابقة (للمرجع فقط):\n'+recent.join('\n').slice(-1150) : '';
+                var r=await fetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
+                    agentIds:staff.map(function(x){return x.id;}), title:'اجتماع مباشر · المداخلة '+(++captured),
+                    brief:'جاوب المداخلة الحالية من تخصصك بواحد أو جوج جمل قصيرة بالدارجة المغربية أو العربية الواضحة، بلا لوائح.\nالمداخلة الحالية: '+text+before
+                })});
+                var answer=await r.json();
+                if (ended) return;
+                if (!r.ok||!answer.ok||!answer.meeting||!Array.isArray(answer.meeting.results)) throw Error('meeting');
+                last=answer.meeting.results.filter(function(x){return !x.error&&(x.body||x.delivery);}).map(function(x){
+                    var body=bounded(x.body||x.delivery,1100).replace(/[#*_`>]/g,'').trim();
+                    return {who:bounded(x.agentTitle,100)||'وكيل',text:body};
+                });
+                last.forEach(function(x){x.el=line(x.who,x.text);});
+                recent.push('المدير: '+text+'\n'+last.map(function(x){return x.who+': '+x.text.slice(0,90);}).join('\n'));
+                recent=recent.slice(-3);
+                if (!last.length) { notice('حتى وكيل ما قدر يجاوب هاد المرة. جرّب مرة أخرى.'); listen(); }
+                else if (!liveSpeakerReady()) { noVoiceNotice(); listen(); }
+                else { play(last); }
+            } catch (e) {
+                if (!ended) { notice('تقطع الاتصال أو تعذّر الجواب. الميكرو رجع كيسمع، وتقدر تعاود.'); listen(); }
+            } finally { clearTimeout(timeout); currentRequest=null; }
+        }
+        box.addEventListener('click',function(e){
+            var action=e.target.getAttribute('data-live');
+            if (action==='end') { if (ended) box.remove(); else stop(false); }
+            if (action==='stop' && phase==='speaking') {
+                ++audioEpoch; cancelLiveVoice(); stopBtn.disabled=true; listen();
+            }
+            if (action==='replay' && phase==='listening' && last.length && liveSpeakerReady()) {
+                phase='replaying'; if (recorder && recorder.state==='recording') recorder.stop();
+                stream.getAudioTracks().forEach(function(t) { t.enabled=false; });
+                play(last);
+            }
+        });
+        try {
+            audio=new AudioCtx();
+            audio.resume().catch(function(){});
+            navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(s){
+                if (ended||!authed()) { s.getTracks().forEach(function(t){t.stop();}); return; }
+                stream=s;
+                if (audio.state === 'suspended') audio.resume().catch(function(){});
+                source=audio.createMediaStreamSource(s); analyser=audio.createAnalyser(); analyser.fftSize=1024;
+                source.connect(analyser); samples=new Float32Array(analyser.fftSize);
+                s.getAudioTracks().forEach(function(t){t.addEventListener('ended',function(){if(!ended){notice('الميكرو تقطع. عاود حلّ الاجتماع.');stop(false);}});});
+                if (!liveSpeakerReady()) noVoiceNotice();
+                interval=setInterval(measure,50); listen();
+            }).catch(function(e){if(!ended){notice(micError(e));stop(false);}});
+        } catch (e) { notice(micError(e)); stop(false); }
+    }
+
     function meetingPanel() {
         var old = document.getElementById('hq-meet');
         if (old) { old.parentNode.removeChild(old); return; }
@@ -427,6 +677,8 @@
         var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
             '<strong style="color:#0b5c3a">اجتماع الوكلاء</strong>' +
             '<button type="button" id="hq-meet-x" style="border:0;background:none;font-size:18px;color:#6b7a72">×</button></div>' +
+            '<button type="button" id="hq-meet-live" style="width:100%;margin-bottom:10px;padding:10px;border:1px solid #0b5c3a;border-radius:9px;background:#eaf5ee;color:#0b5c3a;font:inherit;font-weight:700">بدا اجتماع مباشر بالصوت</button>' +
+            '<p style="margin:0 0 10px;color:#466256;font-size:13px">فالمباشر، الصوت كيمشي لخدمة التفريغ ملي تسكت، ونصّ المداخلات كيدخل فمحضر الاجتماع.</p>' +
             '<input id="hq-meet-title" placeholder="موضوع الاجتماع" style="width:100%;padding:8px;border:1px solid #c9d4ce;border-radius:8px;margin-bottom:8px;font:inherit">' +
             '<textarea id="hq-meet-brief" placeholder="التفاصيل (اختياري)" rows="2" style="width:100%;padding:8px;border:1px solid #c9d4ce;border-radius:8px;margin-bottom:8px;font:inherit"></textarea>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">';
@@ -441,6 +693,13 @@
 
         box.addEventListener('click', function (e) {
             if (e.target.id === 'hq-meet-x') { if (box.parentNode) box.parentNode.removeChild(box); return; }
+            if (e.target.id === 'hq-meet-live') {
+                var finished = document.getElementById('hq-live-room');
+                if (finished && !liveMeeting) finished.remove();
+                box.remove();
+                beginLiveMeeting();
+                return;
+            }
             if (e.target.id !== 'hq-meet-go') return;
             var ids = [];
             box.querySelectorAll('.hq-meet-agent').forEach(function (c) { if (c.checked) ids.push(c.value); });
@@ -518,6 +777,7 @@
     function unmountUI() {
         if (!uiOn) return;
         uiOn = false;
+        if (liveMeeting) liveMeeting.stop(true);
         ++micRun;
         if (rec && rec.state !== 'inactive') rec.stop();
         if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); });
@@ -525,7 +785,7 @@
         micPending = false;
         if (window.speechSynthesis) speechSynthesis.cancel();
         if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') TadabburNative.postMessage(JSON.stringify({ action: 'stop' }));
-        ['hq-mic-help', 'hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
+        ['hq-live-room', 'hq-mic-help', 'hq-mic', 'hq-speak', 'hq-meet-btn', 'hq-meet', 'hq-recruit', 'hq-ai-chip'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el && el.parentNode) el.parentNode.removeChild(el);
         });
