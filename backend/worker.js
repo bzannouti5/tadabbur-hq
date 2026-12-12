@@ -54,6 +54,32 @@ function rawText(o) {
     return JSON.stringify(o);
 }
 
+
+/* تحليل المخرجات: صيغة الأقسام أولاً (===DELIVERY=== …) ثم JSON كاحتياط. */
+function sections(t) {
+    const parts = String(t || '').split(/===?\s*(DELIVERY|BODY|NOTES)\s*===?/i);
+    if (parts.length >= 3) {
+        const out = { delivery: '', body: '', notes: [] };
+        for (let i = 1; i < parts.length; i += 2) {
+            const k = String(parts[i]).toUpperCase();
+            const v = (parts[i + 1] || '').trim();
+            if (k === 'DELIVERY') out.delivery = v.split('\n')[0].trim().slice(0, 300);
+            if (k === 'BODY') out.body = v;
+            if (k === 'NOTES') out.notes = v.split('\n').map((x) => x.replace(/^[-*\d.\s]+/, '').trim()).filter(Boolean).slice(0, 6);
+        }
+        if (out.delivery || out.body) return out;
+    }
+    const q = cut(t);
+    if (q && (q.body || q.delivery)) {
+        return {
+            delivery: String(q.delivery || '').trim(),
+            body: String(q.body || '').trim(),
+            notes: Array.isArray(q.notes) ? q.notes : []
+        };
+    }
+    return null;
+}
+
 async function runAgent(env, agentId, g, userMsg) {
     const t0 = Date.now();
     const o = await env.AI.run(env.MODEL || M, {
@@ -139,17 +165,17 @@ export default {
                 b.brief ? 'المطلوب: ' + b.brief : '',
                 b.outputs ? 'المخرجات: ' + b.outputs : '',
                 '',
-                'أعد JSON فقط: {"delivery":"","body":"","notes":[]}'
+                'أعد الإجابة بهذا الشكل بالضبط بلا أي نص قبله أو بعده:',
+                '===DELIVERY===', '<ملخص التسليم في سطر أو سطرين>', '===BODY===', '<العمل الكامل بصيغة Markdown>', '===NOTES===', '<ملاحظة في كل سطر، أو اتركه فارغاً>'
             ].filter(Boolean).join('\n');
 
             let out;
             try { out = await runAgent(e, b.agent, g, msg); }
             catch (x) { return J({ ok: false, error: 'ai_failed', message: '' + x }, 502); }
 
-            const q = cut(out.raw);
-            const body = (q && typeof q.body === 'string' && q.body.trim()) || out.raw;
-            const delivery = (q && typeof q.delivery === 'string' && q.delivery.trim())
-                || out.raw.split('\n')[0].replace(/^#+\s*/, '').slice(0, 200);
+            const q = sections(out.raw);
+            const body = (q && q.body) || out.raw;
+            const delivery = (q && q.delivery) || out.raw.split('\n')[0].replace(/^#+\s*/, '').slice(0, 200);
 
             const rec = {
                 id: 't-' + Date.now().toString(36),
