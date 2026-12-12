@@ -1,6 +1,6 @@
-/* مقر تَدَبُّر الافتراضي — عامل خدمة بسيط: تخزين محلي كامل، والموقع كله ملفات ثابتة.
-   لا شبكة إلا عند أول زيارة أو تحديث. */
-var CACHE = 'tadabbur-hq-v3';
+/* مقر تَدَبُّر الافتراضي — عامل خدمة: تخزين محلي كامل، والموقع كله ملفات ثابتة.
+   الاستراتيجية: الشبكة أولاً (باش أي تحديث يبان فالحين)، والكاش بديل ملي ما كاينش الإنترنت. */
+var CACHE = 'tadabbur-hq-v4';
 var ASSETS = [
     './',
     './index.html',
@@ -33,25 +33,18 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
     var req = e.request;
     if (req.method !== 'GET') return;
-    if (req.mode === 'navigate') {
-        e.respondWith(
-            fetch(req).then(function (r) {
-                var copy = r.clone();
-                caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
-                return r;
-            }).catch(function () { return caches.match('./index.html'); })
-        );
-        return;
-    }
+    if (req.url.indexOf('http') !== 0) return;
     e.respondWith(
-        caches.match(req).then(function (hit) {
-            if (hit) return hit;
-            return fetch(req).then(function (r) {
-                if (r && r.ok && r.type === 'basic') {
-                    var copy = r.clone();
-                    caches.open(CACHE).then(function (c) { c.put(req, copy); });
-                }
-                return r;
+        fetch(req).then(function (r) {
+            if (r && r.ok) {
+                var copy = r.clone();
+                caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
+            }
+            return r;
+        }).catch(function () {
+            return caches.match(req).then(function (hit) {
+                if (hit) return hit;
+                return caches.match('./index.html');
             });
         })
     );

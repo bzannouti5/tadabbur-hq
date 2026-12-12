@@ -24,6 +24,20 @@
     --radius: 12px;
     --shadow: 0 1px 2px rgba(31, 42, 36, 0.05), 0 12px 26px -22px rgba(31, 42, 36, 0.55);
     --font: "Cairo", "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+    /* حواف الشاشة الآمنة (شريط الحالة، مؤشر الهوم) — صفر على الشاشات العادية */
+    --sat: 0px;
+    --sab: 0px;
+    --sal: 0px;
+    --sar: 0px;
+}
+
+@supports (padding-top: env(safe-area-inset-top)) {
+    :root {
+        --sat: env(safe-area-inset-top);
+        --sab: env(safe-area-inset-bottom);
+        --sal: env(safe-area-inset-left);
+        --sar: env(safe-area-inset-right);
+    }
 }
 
 /* خط المنصة نفسه، محليّ بلا أي طلب خارجي */
@@ -51,6 +65,7 @@ body {
     line-height: 1.85;
     font-size: 16px;
     -webkit-text-size-adjust: 100%;
+    padding-bottom: var(--sab);
 }
 
 .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 22px 56px; }
@@ -61,6 +76,9 @@ body {
     background: linear-gradient(135deg, #04301f 0%, #0b5c3a 58%, #0f766e 100%);
     color: #fff;
     box-shadow: 0 14px 34px -26px rgba(4, 48, 31, 0.95);
+    padding-top: var(--sat);
+    padding-left: var(--sal);
+    padding-right: var(--sar);
 }
 .tb { max-width: 1080px; margin: 0 auto; padding: 16px 22px 0; }
 .brandrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -72,8 +90,15 @@ body {
 .fchip { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.24); color: #fff; white-space: nowrap; }
 .fchip.wait { background: rgba(192, 138, 30, 0.28); border-color: rgba(245, 200, 120, 0.55); color: #fde9bd; }
 
-nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 14px; }
-nav.tabs a { padding: 10px 16px; border-radius: 10px 10px 0 0; color: rgba(255, 255, 255, 0.8); text-decoration: none; font-size: 14.5px; font-weight: 600; }
+/* التبويبات: سطر أفقي واحد دائماً، يتمرّر بالصباع على الشاشات الضيقة (بلا سكرول بار ظاهر) */
+nav.tabs {
+    display: flex; gap: 4px; flex-wrap: nowrap; margin-top: 14px;
+    overflow-x: auto; overflow-y: hidden; min-width: 0;
+    scrollbar-width: none; -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+}
+nav.tabs::-webkit-scrollbar { display: none; height: 0; }
+nav.tabs a { flex: 0 0 auto; white-space: nowrap; padding: 10px 16px; border-radius: 10px 10px 0 0; color: rgba(255, 255, 255, 0.8); text-decoration: none; font-size: 14.5px; font-weight: 600; }
 nav.tabs a:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
 nav.tabs a[aria-current="page"] { background: var(--page); color: var(--green); font-weight: 700; box-shadow: inset 0 3px 0 var(--gold); }
 
@@ -295,12 +320,11 @@ footer { margin-top: 40px; border-top: 1px solid var(--hair); padding-top: 14px;
     .logoimg { width: 44px; padding: 4px 5px; border-radius: 8px; }
     .facts { gap: 6px; margin-inline-start: 0; width: 100%; }
     .fchip { font-size: 11.5px; padding: 4px 10px; }
-    nav.tabs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    nav.tabs::-webkit-scrollbar { display: none; }
-    nav.tabs a { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
-    .floors { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    .floors::-webkit-scrollbar { display: none; }
-    .floor-tab { white-space: nowrap; flex: 0 0 auto; font-size: 12.5px; padding: 6px 11px; }
+    nav.tabs { gap: 2px; }
+    nav.tabs a { padding: 8px 9px; font-size: 12px; }
+    /* تبويبات الأرضية: تنزل سطرين على التيليفون، ما كاين لا قصّ لا سكرول */
+    .floors { flex-wrap: wrap; gap: 5px; }
+    .floor-tab { white-space: nowrap; font-size: 12.5px; padding: 6px 10px; }
     h2.group { margin: 16px 0 8px; font-size: 18px; }
     .stage { height: min(72vh, 560px); border-radius: 14px; }
     .stage .sh { display: none; }
@@ -344,3 +368,10 @@ table.meet tbody tr:last-child td { border-bottom: 0; }
 .microw .micdest { max-width: 168px; }
 .microw .muted { flex: 1 1 100%; margin: 0; }
 .btn.mic.on { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* هواتف صغيرة جداً (360 وأقل): نفس التبويبات الخمسة بلا قصّ */
+@media (max-width: 380px) {
+    .topbar .tb { padding: 10px 10px 0; }
+    nav.tabs { gap: 1px; }
+    nav.tabs a { padding: 7px 7px; font-size: 11.5px; }
+}

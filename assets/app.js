@@ -843,6 +843,18 @@
             '<footer>النسخة الأولى: التنقل والبطاقات والتكليفات والنقل والتبادل واللوحة تعمل. لا وكيل ذكاء اصطناعي هنا، ولا كتابة على منصة تَدَبُّر. الحفظ في هذا المتصفح فقط.</footer>' +
             '</div>';
 
+        /* التبويبات: سطر واحد يتمرّر — نجرّ التبويب الحالي للمرأى */
+        (function () {
+            var strip = document.querySelector('nav.tabs');
+            if (!strip || !narrow()) return;
+            var act = strip.querySelector('a[aria-current="page"]');
+            if (!act) return;
+            var sr = strip.getBoundingClientRect(), ar = act.getBoundingClientRect();
+            if (ar.left < sr.left || ar.right > sr.right) {
+                strip.scrollLeft += (ar.left - sr.left) - (sr.width - ar.width) / 2;
+            }
+        })();
+
         var stage = document.getElementById('stage');
         if (stage) {
             if (state.auto && !state._panned) { state.pan = startPan(); state._panned = true;
