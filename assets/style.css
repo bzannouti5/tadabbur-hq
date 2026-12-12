@@ -483,9 +483,10 @@ nav.tabs [data-hq-chat] { flex:0 0 auto; padding:8px 12px; border:1px solid #b6d
 .o3d-fallback { padding:0 0 6px; }
 @media (max-width: 760px) {
   .o3d-body { grid-template-columns:minmax(0,1fr); }
-  .o3d-side { border-inline-start:0; border-top:1px solid #132036; max-height:none; display:grid; grid-template-columns:1fr 1fr; gap:4px; }
-  .o3d-side h3 { grid-column:1 / -1; }
-  .o3d-canvas { height:46vh; min-height:260px; }
+  .o3d-side { border-inline-start:0; border-top:1px solid #132036; max-height:none; display:block; padding-bottom:86px; }
+  .o3d-canvas { height:50vh; min-height:290px; }
+  .o3d-chat { padding:5px 8px; font-size:11px; }
+  .o3d-nm { font-size:13.5px; }
 }
 
 /* ------------------------------------ الثيم الغامق لشاشة المقر (3D) */
