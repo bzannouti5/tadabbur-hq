@@ -1191,6 +1191,11 @@
         var mf = /[?&]f=([0-3])/.exec(location.search);
         if (mf) state.floor = parseInt(mf[1], 10);
     } catch (e) {}
+    window.HQ = {
+        get assignments() { return assignments; },
+        persist: persist, record: record, render: render, staff: STAFF, nowISO: nowISO
+    };
+
     route();
     startMotion();
 })();
