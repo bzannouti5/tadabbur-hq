@@ -1,0 +1,12 @@
+# Android build outputs and machine-local files
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/.idea/
+*.iml
+.gradle/
+
+# OS noise
+.DS_Store
+Thumbs.db
