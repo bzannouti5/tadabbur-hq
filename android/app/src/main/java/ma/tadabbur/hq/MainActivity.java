@@ -2,11 +2,10 @@ package ma.tadabbur.hq;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -21,22 +20,42 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import java.util.concurrent.Executors;
+
 /**
- * مقر تَدَبُّر — full screen WebView application.
+ * مقر تَدَبُّر — full screen WebView app with native Google sign-in.
  *
- * No address bar, no browser buttons: the site is the app. The splash screen uses the site colour
- * and logo and disappears as soon as the first page finishes loading.
+ * Google refuses OAuth from a WebView it can identify, and a WebView has none of the phone's
+ * accounts, so the account picker is opened natively through Credential Manager. The resulting
+ * Google ID token is handed to the page and exchanged with
+ * firebase.auth().signInWithCredential(GoogleAuthProvider.credential(idToken)),
+ * so the teacher lands inside the HQ already signed in.
  */
 public class MainActivity extends Activity {
 
+    private static final String TAG = "TadabburHQ";
     private static final String START_URL = "https://bzannouti5.github.io/tadabbur-hq/";
     private static final int BRAND = 0xFF0B5C3A;
-    private static final String APP_VERSION = "1.4";
+    private static final String APP_VERSION = "1.5";
     private static final String CHROME_UA =
             "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
     private WebView web;
     private View splash;
+    private String idToken = null;
+    private boolean pageLoaded = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -44,10 +63,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window w = getWindow();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            w.setStatusBarColor(BRAND);
-            w.setNavigationBarColor(BRAND);
-        }
+        w.setStatusBarColor(BRAND);
+        w.setNavigationBarColor(BRAND);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BRAND);
@@ -63,7 +80,6 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        // These two keep the page at the phone's own width instead of the desktop 980px layout.
         s.setUseWideViewPort(false);
         s.setLoadWithOverviewMode(false);
         s.setSupportZoom(false);
@@ -75,8 +91,6 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        // Google refuses OAuth from a WebView it can identify. This is a plain Chrome on Android
-        // user agent: no "wv" token, no app token, so the account chooser opens normally.
         s.setUserAgentString(CHROME_UA);
 
         web.setWebViewClient(new WebViewClient() {
@@ -93,29 +107,27 @@ public class MainActivity extends Activity {
             private boolean handleUrl(Uri u) {
                 if (u == null) return false;
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
-                // http/https always stay inside this WebView. Everything else (intent://, market://,
-                // tel:, mailto:, custom schemes) is swallowed instead of leaving the app, so a sign-in
-                // flow can never be handed off to Chrome or another app.
-                if (scheme.equals("http") || scheme.equals("https")) return false;
-                return true;
+                // only http/https ever load, and always inside this WebView
+                return !(scheme.equals("http") || scheme.equals("https"));
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 hideSplash();
-                stampVersionAndCheck(view);
+                pageLoaded = true;
+                stampVersion(view);
+                if (idToken != null) injectToken(view, idToken);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
-                    showError("onReceivedError", error == null ? "" : (error.getErrorCode() + " " + error.getDescription()));
+                    showError("onReceivedError",
+                            error == null ? "" : (error.getErrorCode() + " " + error.getDescription()));
                 }
             }
         });
 
-        // alerts, confirms, prompts, and popups: Firebase sign-in opens a window, so the popup is
-        // created and immediately redirected into the main WebView instead of being dropped.
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
@@ -139,7 +151,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        // splash: brand colour, logo, name
         LinearLayout sp = new LinearLayout(this);
         sp.setOrientation(LinearLayout.VERTICAL);
         sp.setGravity(android.view.Gravity.CENTER);
@@ -157,46 +168,106 @@ public class MainActivity extends Activity {
         name.setTextColor(Color.WHITE);
         name.setTextSize(20);
         name.setGravity(android.view.Gravity.CENTER);
-        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nameParams.topMargin = (int) (18 * getResources().getDisplayMetrics().density);
-        sp.addView(name, nameParams);
+        np.topMargin = (int) (18 * getResources().getDisplayMetrics().density);
+        sp.addView(name, np);
 
         splash = sp;
         root.addView(splash);
 
         setContentView(root);
-
-        // visible marker so the owner can tell which build he is running (not permanent UI)
         Toast.makeText(this, "v" + APP_VERSION, Toast.LENGTH_SHORT).show();
 
-        if (savedInstanceState != null && web.restoreState(savedInstanceState) != null) {
-            hideSplash();
-        } else {
+        if (BuildConfig.WEB_CLIENT_ID == null || BuildConfig.WEB_CLIENT_ID.trim().isEmpty()) {
+            // no OAuth client configured yet: open the site exactly as v1.4 did
+            Log.w(TAG, "WEB_CLIENT_ID is empty: native sign-in disabled");
             web.loadUrl(START_URL);
+        } else {
+            startNativeSignIn();
         }
     }
 
-    /** Writes the build marker where both the owner and the site can see it, and reports a Google refusal. */
-    private void stampVersionAndCheck(WebView view) {
-        String js = "(function(){try{localStorage.setItem('tdb_app_version','" + APP_VERSION + "');"
-                + "window.__TDB_APP_VERSION='" + APP_VERSION + "';"
-                + "var t=(document.body?document.body.innerText:'').slice(0,400);"
-                + "var host=location.host||'';"
-                + "if(host.indexOf('google')>=0 && /disallowed_useragent|unsupported browser|not supported|couldn.t sign you in/i.test(t)){"
-                + "return 'GOOGLE_REJECT|'+host+'|'+t.replace(/\\s+/g,' ').slice(0,160);}"
-                + "return 'OK';}catch(e){return 'OK';}})()";
-        view.evaluateJavascript(js, new android.webkit.ValueCallback<String>() {
+    /** Opens the phone's own account picker and returns a Google ID token. */
+    private void startNativeSignIn() {
+        GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                .setServerClientId(BuildConfig.WEB_CLIENT_ID)
+                .setFilterByAuthorizedAccounts(false)
+                .setAutoSelectEnabled(false)
+                .build();
+
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(option)
+                .build();
+
+        CredentialManager cm = CredentialManager.create(this);
+        cm.getCredentialAsync(
+                this,
+                request,
+                null,
+                Executors.newSingleThreadExecutor(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        Credential cred = response.getCredential();
+                        if (cred instanceof CustomCredential
+                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(cred.getType())) {
+                            try {
+                                GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(cred.getData());
+                                idToken = g.getIdToken();
+                                Log.i(TAG, "native sign-in ok for " + g.getId());
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        web.loadUrl(START_URL);
+                                    }
+                                });
+                                return;
+                            } catch (Exception e) {
+                                fail("GoogleIdToken parse", String.valueOf(e));
+                                return;
+                            }
+                        }
+                        fail("unexpected credential", String.valueOf(cred.getType()));
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        String kind = e instanceof NoCredentialException ? "NoCredential" : e.getClass().getSimpleName();
+                        fail(kind, e.getMessage() == null ? "" : e.getMessage());
+                    }
+                });
+    }
+
+    private void fail(final String code, final String detail) {
+        Log.e(TAG, "native sign-in failed: " + code + " " + detail);
+        runOnUiThread(new Runnable() {
             @Override
-            public void onReceiveValue(String value) {
-                if (value != null && value.contains("GOOGLE_REJECT")) {
-                    showError("disallowed_useragent", value.replace("\"", ""));
-                }
+            public void run() {
+                // still let him in to the site, but say exactly what stopped the native sign-in
+                showError("native_signin:" + code, detail);
+                web.loadUrl(START_URL);
             }
         });
     }
 
-    /** In-app error panel: the exact code and detail, never a hand-off to Chrome. */
+    /** Hands the Google ID token to the page and exchanges it for a Firebase session. */
+    private void injectToken(WebView view, String token) {
+        String js = "(function(){var tok='" + token + "';var tries=0;function go(){"
+                + "try{if(window.firebase&&firebase.auth&&firebase.apps&&firebase.apps.length){"
+                + "firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok))"
+                + ".then(function(){window.__TDB_NATIVE_SIGNIN='ok';})"
+                + ".catch(function(e){window.__TDB_NATIVE_SIGNIN='error:'+(e&&e.code);});return;}}catch(e){}"
+                + "if(++tries<40){setTimeout(go,250);}else{window.__TDB_NATIVE_SIGNIN='error:no-firebase';}}go();})()";
+        view.evaluateJavascript(js, null);
+    }
+
+    private void stampVersion(WebView view) {
+        String js = "(function(){try{localStorage.setItem('tdb_app_version','" + APP_VERSION + "');"
+                + "window.__TDB_APP_VERSION='" + APP_VERSION + "';}catch(e){}})()";
+        view.evaluateJavascript(js, null);
+    }
+
     private void showError(final String code, final String detail) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -228,7 +299,11 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 ViewGroup parent = (ViewGroup) v.getParent();
                 if (parent != null) parent.setVisibility(View.GONE);
-                web.loadUrl(START_URL);
+                if (BuildConfig.WEB_CLIENT_ID != null && !BuildConfig.WEB_CLIENT_ID.trim().isEmpty()) {
+                    startNativeSignIn();
+                } else {
+                    web.loadUrl(START_URL);
+                }
             }
         });
         LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(

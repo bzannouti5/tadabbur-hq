@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/drawable-nodpi_splash_logo.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/drawable-nodpi/splash_logo.png"
+    },
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "ma.tadabbur.hq.app-release-18:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "ma.tadabbur.hq.app-main-19:/mipmap-hdpi/ic_launcher.png"
+    }
+]

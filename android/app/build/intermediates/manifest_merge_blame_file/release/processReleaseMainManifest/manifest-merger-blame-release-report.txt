@@ -1,0 +1,129 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="ma.tadabbur.hq"
+4    android:versionCode="6"
+5    android:versionName="1.5" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="23"
+9        android:targetSdkVersion="34" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:4:5-67
+11-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:4:22-64
+12
+13    <application
+13-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:6:5-25:19
+14        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+14-->[androidx.core:core:1.8.0] /home/sandbox/.gradle/caches/transforms-4/d6daa33d19631789adc59a0c4fa1509c/transformed/core-1.8.0/AndroidManifest.xml:24:18-86
+15        android:extractNativeLibs="false"
+16        android:hardwareAccelerated="true"
+16-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:12:9-43
+17        android:icon="@mipmap/ic_launcher"
+17-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:8:9-43
+18        android:label="@string/app_name"
+18-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:7:9-41
+19        android:roundIcon="@mipmap/ic_launcher"
+19-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:9:9-48
+20        android:supportsRtl="true"
+20-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:13:9-35
+21        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+21-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:10:9-72
+22        android:usesCleartextTraffic="false" >
+22-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:11:9-45
+23        <activity
+23-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:15:9-24:20
+24            android:name="ma.tadabbur.hq.MainActivity"
+24-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:16:13-41
+25            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|density"
+25-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:18:13-121
+26            android:exported="true"
+26-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:17:13-36
+27            android:windowSoftInputMode="adjustResize" >
+27-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:19:13-55
+28            <intent-filter>
+28-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:20:13-23:29
+29                <action android:name="android.intent.action.MAIN" />
+29-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:21:17-69
+29-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:21:25-66
+30
+31                <category android:name="android.intent.category.LAUNCHER" />
+31-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:22:17-77
+31-->/tmp/hqwrap/android/app/src/main/AndroidManifest.xml:22:27-74
+32            </intent-filter>
+33        </activity>
+34
+35        <service
+35-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:24:9-32:19
+36            android:name="androidx.credentials.playservices.CredentialProviderMetadataHolder"
+36-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:25:13-94
+37            android:enabled="true"
+37-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:26:13-35
+38            android:exported="false" >
+38-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:27:13-37
+39            <meta-data
+39-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:29:13-31:104
+40                android:name="androidx.credentials.CREDENTIAL_PROVIDER_KEY"
+40-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:30:17-76
+41                android:value="androidx.credentials.playservices.CredentialProviderPlayServicesImpl" />
+41-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:31:17-101
+42        </service>
+43
+44        <activity
+44-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:34:9-41:20
+45            android:name="androidx.credentials.playservices.HiddenActivity"
+45-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:35:13-76
+46            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+46-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:36:13-87
+47            android:enabled="true"
+47-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:37:13-35
+48            android:exported="false"
+48-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:38:13-37
+49            android:fitsSystemWindows="true"
+49-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:39:13-45
+50            android:theme="@style/Theme.Hidden" >
+50-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/sandbox/.gradle/caches/transforms-4/a29d2940bdd6f9c31429b02ced4621e0/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:40:13-48
+51        </activity>
+52        <activity
+52-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:23:9-27:75
+53            android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity"
+53-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:24:13-93
+54            android:excludeFromRecents="true"
+54-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:25:13-46
+55            android:exported="false"
+55-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:26:13-37
+56            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+56-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:27:13-72
+57        <!--
+58            Service handling Google Sign-In user revocation. For apps that do not integrate with
+59            Google Sign-In, this service will never be started.
+60        -->
+61        <service
+61-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:33:9-37:51
+62            android:name="com.google.android.gms.auth.api.signin.RevocationBoundService"
+62-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:34:13-89
+63            android:exported="true"
+63-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:35:13-36
+64            android:permission="com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION"
+64-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:36:13-107
+65            android:visibleToInstantApps="true" />
+65-->[com.google.android.gms:play-services-auth:21.2.0] /home/sandbox/.gradle/caches/transforms-4/93a4aa7d318d68901b61dc10621a0657/transformed/play-services-auth-21.2.0/AndroidManifest.xml:37:13-48
+66
+67        <activity
+67-->[com.google.android.gms:play-services-base:18.3.0] /home/sandbox/.gradle/caches/transforms-4/ff99864f1e2bbca3a230673e907dfd2b/transformed/play-services-base-18.3.0/AndroidManifest.xml:20:9-22:45
+68            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+68-->[com.google.android.gms:play-services-base:18.3.0] /home/sandbox/.gradle/caches/transforms-4/ff99864f1e2bbca3a230673e907dfd2b/transformed/play-services-base-18.3.0/AndroidManifest.xml:20:19-85
+69            android:exported="false"
+69-->[com.google.android.gms:play-services-base:18.3.0] /home/sandbox/.gradle/caches/transforms-4/ff99864f1e2bbca3a230673e907dfd2b/transformed/play-services-base-18.3.0/AndroidManifest.xml:22:19-43
+70            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+70-->[com.google.android.gms:play-services-base:18.3.0] /home/sandbox/.gradle/caches/transforms-4/ff99864f1e2bbca3a230673e907dfd2b/transformed/play-services-base-18.3.0/AndroidManifest.xml:21:19-78
+71
+72        <meta-data
+72-->[com.google.android.gms:play-services-basement:18.3.0] /home/sandbox/.gradle/caches/transforms-4/b8e1c31491d20eaa0108a6b49b3d6b3e/transformed/play-services-basement-18.3.0/AndroidManifest.xml:21:9-23:69
+73            android:name="com.google.android.gms.version"
+73-->[com.google.android.gms:play-services-basement:18.3.0] /home/sandbox/.gradle/caches/transforms-4/b8e1c31491d20eaa0108a6b49b3d6b3e/transformed/play-services-basement-18.3.0/AndroidManifest.xml:22:13-58
+74            android:value="@integer/google_play_services_version" />
+74-->[com.google.android.gms:play-services-basement:18.3.0] /home/sandbox/.gradle/caches/transforms-4/b8e1c31491d20eaa0108a6b49b3d6b3e/transformed/play-services-basement-18.3.0/AndroidManifest.xml:23:13-66
+75    </application>
+76
+77</manifest>
