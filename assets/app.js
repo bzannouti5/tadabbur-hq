@@ -286,6 +286,10 @@
         { at: nowISO(), text: 'تكليف جديد: فحص حفظ النقط على الهاتف — أُسند إلى الجودة' }
     ];
 
+    /* بلا ديمو: ما كاين حتى تكليف ولا تسليم مصطنع. كل شي كيجي من الخادم ولا من المدير. */
+    SEED.length = 0;
+    SEED_LOG.length = 0;
+
     if (!assignments) assignments = SEED.slice();
     if (!log) log = SEED_LOG.slice();
 
