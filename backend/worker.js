@@ -410,8 +410,8 @@ async function codeBase(e) {
 const CODE_BASE = 'main';
 const CODE_MAX_FILES = 3;
 const CODE_MAX_LINES = 400;
-const CODE_READ_MAX_FILE = 122880;    /* 120KB */
-const CODE_READ_MAX_TOTAL = 307200;   /* 300KB */
+const CODE_READ_MAX_FILE = 24000;     /* الموديل عندو 24k توكن: قراية كاملة غير لملفات صغيرة */
+const CODE_READ_MAX_TOTAL = 32000;    /* مجموع النص اللي كيوصل للموديل */
 const CODE_LIBRARY_MAX = 307200;      /* أكبر من هادشي = ملف مكتبة، ما كيتعدلش */
 const CODE_WINDOW = 120;              /* ±120 سطر حوالين الرمز */
 const CODE_FORBIDDEN = [
@@ -547,7 +547,7 @@ async function codeTask(e, uid, b) {
             let windowNote = '';
             if (bytes > CODE_READ_MAX_FILE) {
                 if (!symbol) {
-                    return { status: 400, body: { ok: false, error: 'symbol_required', message: 'الملف كبير: سمّي الدالة/الرمز باش نقراو غير النطاق ديالها.', bytes } };
+                    return { status: 400, body: { ok: false, error: 'symbol_required', message: 'الملف كبير على سياق الموديل: سمّي الدالة/الرمز باش نقراو غير النطاق ديالها.', bytes } };
                 }
                 const lines = text.split('\n');
                 const at = lines.findIndex((l) => l.includes(symbol));
