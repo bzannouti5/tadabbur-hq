@@ -400,6 +400,10 @@ function codeRepo(e) { return (e && typeof e.CODE_REPO === 'string' && e.CODE_RE
 const CODE_BASE = 'main';
 const CODE_MAX_FILES = 3;
 const CODE_MAX_LINES = 400;
+const CODE_READ_MAX_FILE = 122880;    /* 120KB */
+const CODE_READ_MAX_TOTAL = 307200;   /* 300KB */
+const CODE_LIBRARY_MAX = 307200;      /* أكبر من هادشي = ملف مكتبة، ما كيتعدلش */
+const CODE_WINDOW = 120;              /* ±120 سطر حوالين الرمز */
 const CODE_FORBIDDEN = [
     /^\.github\//i, /^wrangler\./i, /^backend\/agents\.json$/i, /(^|\/)\.env/i,
     /(^|\/)secrets?\//i, /\.(pem|key|p12|pfx)$/i, /^package-lock\.json$/i, /^node_modules\//i
@@ -501,20 +505,61 @@ async function codeTask(e, uid, b) {
 
     const taskId = 'c-' + crypto.randomUUID().slice(0, 8);
     const named = (Array.isArray(b.files) ? b.files : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, CODE_MAX_FILES);
+    const symbol = String(b.symbol || '').trim().slice(0, 120);
     let readBlock = '';
+    let partial = false;
     if (named.length) {
         const parts = [];
         let totalBytes = 0;
         for (const pth of named) {
             if (!codePathAllowed(pth)) return { status: 400, body: { ok: false, error: 'path_not_allowed', message: 'المسار ممنوع: ' + pth } };
-            const cur = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
-            if (!cur.ok) return { status: 404, body: { ok: false, error: 'file_not_found', message: 'ما لقيتش الملف فالمستودع: ' + pth, status_code: cur.status } };
-            const text = b64decodeUtf8(cur.json.content || '');
+            const repo = codeRepo(e);
+            const cur = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
+            let text = '';
+            if (cur.ok) {
+                text = b64decodeUtf8(cur.json.content || '');
+            } else {
+                /* ممكن الملف كبير على contents API: نشوف الحجم من لائحة المجلد */
+                const dir = pth.includes('/') ? pth.slice(0, pth.lastIndexOf('/')) : '';
+                const ls = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(dir) + '?ref=' + CODE_BASE);
+                const entry = Array.isArray(ls.json) ? ls.json.find((x) => x.path === pth) : null;
+                if (entry && entry.size > CODE_LIBRARY_MAX) {
+                    return { status: 400, body: { ok: false, error: 'library_file', message: 'ملف مكتبة — ما كيتعدلش: ' + pth, bytes: entry.size } };
+                }
+                return { status: 404, body: { ok: false, error: 'file_not_found', message: 'ما لقيتش الملف فالمستودع: ' + pth, status_code: cur.status } };
+            }
             const bytes = new TextEncoder().encode(text).length;
-            if (bytes > 40960) return { status: 400, body: { ok: false, error: 'file_too_big', message: 'الملف كبير — قسّمو: ' + pth, bytes } };
+            if (bytes > CODE_LIBRARY_MAX) {
+                return { status: 400, body: { ok: false, error: 'library_file', message: 'ملف مكتبة — ما كيتعدلش: ' + pth, bytes } };
+            }
+            let shown = text;
+            let windowNote = '';
+            if (bytes > CODE_READ_MAX_FILE) {
+                if (!symbol) {
+                    return { status: 400, body: { ok: false, error: 'symbol_required', message: 'الملف كبير: سمّي الدالة/الرمز باش نقراو غير النطاق ديالها.', bytes } };
+                }
+                const lines = text.split('\n');
+                const at = lines.findIndex((l) => l.includes(symbol));
+                if (at < 0) {
+                    return { status: 400, body: { ok: false, error: 'symbol_not_found', message: 'ما لقيتش الرمز — سمّي الدالة بالضبط: ' + symbol } };
+                }
+                const from = Math.max(0, at - CODE_WINDOW);
+                const to = Math.min(lines.length, at + CODE_WINDOW + 1);
+                shown = lines.slice(from, to).map((l, i) => String(from + i + 1).padStart(4) + '| ' + l).join('\n');
+                windowNote = '\n(هاد نطاق سطور ' + (from + 1) + '-' + to + ' من ' + lines.length + '، ماشي الملف كامل. الـdiff خاصو يبقى داخل هاد النطاق.)';
+                partial = true;
+            } else {
+                shown = text.split('\n').map((l, i) => String(i + 1).padStart(4) + '| ' + l).join('\n');
+            }
             totalBytes += bytes;
-            if (totalBytes > 122880) return { status: 400, body: { ok: false, error: 'files_too_big', message: 'المجموع كبير — قسّمو على تكليفات أصغر.', bytes: totalBytes } };
-            parts.push('### الملف: ' + pth + '\n```\n' + text.split('\n').map((l, i) => String(i + 1).padStart(4) + '| ' + l).join('\n') + '\n```');
+            if (totalBytes > CODE_READ_MAX_TOTAL) {
+                return { status: 400, body: { ok: false, error: 'files_too_big', message: 'المجموع كبير — قسّمو على تكليفات أصغر.', bytes: totalBytes } };
+            }
+            const logRes = await ghApi(e, '/repos/' + repo + '/commits?path=' + encodeURI(pth) + '&per_page=20');
+            const hist = Array.isArray(logRes.json)
+                ? logRes.json.map((c) => String(c.sha || '').slice(0, 7) + ' ' + String((c.commit && c.commit.message) || '').split('\n')[0].slice(0, 90)).join('\n')
+                : '';
+            parts.push('### الملف: ' + pth + '\n' + (hist ? 'آخر التعديلات على هاد الملف:\n' + hist + '\n' : '') + '\n```\n' + shown + '\n```' + windowNote);
         }
         readBlock = parts.join('\n\n');
     }
@@ -532,6 +577,7 @@ async function codeTask(e, uid, b) {
         '- أقصى 3 ملفات، وأقصى 400 سطر متبدل فالمجموع.',
         '- diff خاصو يكون unified diff صحيح على الكود اللي فوق: سطور السياق مطابقة بالحرف.',
         '- ممنوع: .github/، wrangler.*، backend/agents.json، أي ملف فيه مفاتيح.',
+        '- إلا كان العيب تعاود تصحح من قبل (شوف آخر التعديلات فوق)، قول هكذا فـsummary وما تديرش patch.',
         '- إلا ما قدرتش تصلح، رجع {"error":"cannot"} وبلا أي patch.'
     ].filter(Boolean).join('\n');
 
