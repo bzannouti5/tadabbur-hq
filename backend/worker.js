@@ -397,6 +397,16 @@ const THREAD_TTL=10368000;
    - حدود: 3 ملفات و400 سطر فالتكليف الواحد. */
 const CODE_REPO_DEFAULT = 'bzannouti5/tadabbur-hq';
 function codeRepo(e) { return (e && typeof e.CODE_REPO === 'string' && e.CODE_REPO.trim()) ? e.CODE_REPO.trim() : CODE_REPO_DEFAULT; }
+const baseBranchCache = new Map();
+async function codeBase(e) {
+    const repo = codeRepo(e);
+    if (e && typeof e.CODE_BASE === 'string' && e.CODE_BASE.trim()) return e.CODE_BASE.trim();
+    if (baseBranchCache.has(repo)) return baseBranchCache.get(repo);
+    const info = await ghApi(e, '/repos/' + repo);
+    const b = (info.ok && info.json && typeof info.json.default_branch === 'string' && info.json.default_branch) ? info.json.default_branch : 'main';
+    baseBranchCache.set(repo, b);
+    return b;
+}
 const CODE_BASE = 'main';
 const CODE_MAX_FILES = 3;
 const CODE_MAX_LINES = 400;
@@ -490,6 +500,7 @@ function pickJsonObject(raw) {
 }
 
 async function codeTask(e, uid, b) {
+    const base = await codeBase(e);
     if (!b || typeof b !== 'object') return { status: 400, body: { ok: false, error: 'bad_code_task' } };
     const agentId = String(b.agent || '');
     const title = String(b.title || '').trim();
@@ -514,14 +525,14 @@ async function codeTask(e, uid, b) {
         for (const pth of named) {
             if (!codePathAllowed(pth)) return { status: 400, body: { ok: false, error: 'path_not_allowed', message: 'المسار ممنوع: ' + pth } };
             const repo = codeRepo(e);
-            const cur = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
+            const cur = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(pth) + '?ref=' + base);
             let text = '';
             if (cur.ok) {
                 text = b64decodeUtf8(cur.json.content || '');
             } else {
                 /* ممكن الملف كبير على contents API: نشوف الحجم من لائحة المجلد */
                 const dir = pth.includes('/') ? pth.slice(0, pth.lastIndexOf('/')) : '';
-                const ls = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(dir) + '?ref=' + CODE_BASE);
+                const ls = await ghApi(e, '/repos/' + repo + '/contents/' + encodeURI(dir) + '?ref=' + base);
                 const entry = Array.isArray(ls.json) ? ls.json.find((x) => x.path === pth) : null;
                 if (entry && entry.size > CODE_LIBRARY_MAX) {
                     return { status: 400, body: { ok: false, error: 'library_file', message: 'ملف مكتبة — ما كيتعدلش: ' + pth, bytes: entry.size } };
@@ -603,7 +614,7 @@ async function codeTask(e, uid, b) {
         if (!codePathAllowed(pth)) {
             return { status: 400, body: { ok: false, error: 'path_not_allowed', message: 'المسار ممنوع: ' + pth } };
         }
-        const cur = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
+        const cur = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(pth) + '?ref=' + base);
         const exists = !!cur.ok;
         const oldText = exists ? b64decodeUtf8(cur.json.content || '') : '';
         let content = (typeof f.content === 'string') ? f.content : '';
@@ -622,7 +633,7 @@ async function codeTask(e, uid, b) {
     }
 
     const branch = 'agent/' + agentId + '/' + taskId;
-    const baseRef = await ghApi(e, '/repos/' + codeRepo(e) + '/git/ref/heads/' + CODE_BASE);
+    const baseRef = await ghApi(e, '/repos/' + codeRepo(e) + '/git/ref/heads/' + base);
     if (!baseRef.ok) {
         return { status: 502, body: { ok: false, error: 'github_base_failed', status_code: baseRef.status, message: 'ما قدرتش نقرا الفرع الأساسي.' } };
     }
@@ -653,7 +664,7 @@ async function codeTask(e, uid, b) {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
             title: '[' + g.title + '] ' + title,
-            head: branch, base: CODE_BASE,
+            head: branch, base,
             body: [
                 'وكيل: ' + g.title + ' (`' + agentId + '`)',
                 'التكليف: ' + title,
