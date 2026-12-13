@@ -527,3 +527,29 @@ body.hq-dark .sub { color:#a9bcd6; }
 #hq-agent-chat .btn.secondary { background:#10233c !important; color:#cfe0f6 !important; border-color:#1f3a5e !important; }
 #hq-agent-chat [role=status] { color:#8ba0bd !important; }
 #hq-agent-chat::backdrop { background:rgba(3,8,16,.72); }
+
+.o3d-props { display:block; width:100%; margin:0 0 8px; padding:7px 9px; border-radius:9px; border:1px dashed #2b4463; background:#0d1a2c; color:#9fc4ef; font:600 12px Cairo,system-ui; cursor:pointer; }
+.o3d-props:hover { background:#12233c; }
+#hq-props { background:#0b1424 !important; color:#dbe7f8 !important; border:1px solid #1f3a5e !important; }
+#hq-props .field span { color:#8ba0bd !important; }
+#hq-props .btn { background:#2b8f66 !important; color:#04101c !important; }
+#hq-props .btn.secondary { background:#10233c !important; color:#cfe0f6 !important; border:1px solid #1f3a5e !important; }
+
+/* غرفة الاجتماع المباشر ولوحة الاجتماع: نفس الثيم الغامق */
+#hq-live-room { background:#0b1424 !important; color:#dbe7f8 !important; border:1px solid #1f3a5e !important; }
+#hq-live-room #hq-live-state { background:#0f2436 !important; color:#a7f3d0 !important; }
+#hq-live-room #hq-live-warning { color:#fbbf24 !important; }
+#hq-live-room #hq-live-review { background:#1a1608 !important; border:1px solid #4a3a12 !important; color:#fde9bd !important; }
+#hq-live-room #hq-live-edit { background:#0a1322 !important; color:#e8f1ff !important; border:1px solid #1f3a5e !important; border-radius:8px; }
+#hq-live-room #hq-live-log > div { border-color:#16233a !important; color:#dbe7f8 !important; }
+#hq-live-room #hq-live-log b { color:#7ee2b0 !important; }
+#hq-live-room button { border:1px solid #1f3a5e !important; background:#10233c !important; color:#cfe0f6 !important; }
+#hq-live-room button:disabled { opacity:.4 !important; }
+#hq-live-room #hq-live-agents [data-pick][aria-pressed="true"] { background:#2b8f66 !important; color:#04101c !important; border-color:#2b8f66 !important; }
+#hq-live-room #hq-live-agents [data-pick][aria-pressed="false"] { background:#0f1c2e !important; color:#9fb6d2 !important; }
+#hq-meet { background:#0b1424 !important; color:#dbe7f8 !important; border:1px solid #1f3a5e !important; }
+#hq-meet input, #hq-meet textarea { background:#0a1322 !important; color:#e8f1ff !important; border:1px solid #1f3a5e !important; border-radius:8px; }
+#hq-meet label { border-color:#1f3a5e !important; color:#cfe0f6 !important; }
+#hq-meet #hq-meet-go { background:#2b8f66 !important; color:#04101c !important; }
+#hq-meet #hq-meet-live { background:#10233c !important; color:#cfe0f6 !important; border-color:#1f3a5e !important; }
+#hq-meet strong { color:#eaf3ff !important; }

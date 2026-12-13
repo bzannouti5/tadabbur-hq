@@ -35,6 +35,15 @@ const J = (o, s = 200) => new Response(JSON.stringify(o), {
     headers: Object.assign({}, H, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
 });
 
+/* أدوار مدمجة: كتخدم حتى قبل ما تتحدّث KV، وKV كتغلبها إلا كانت فيها نفس المفتاح. */
+const BUILTIN = {
+    s11: { title: 'مسؤول التصميم والديزاين', prompt: 'أنت مسؤول التصميم والديزاين في مقر تَدَبُّر. تخصصك: الهوية البصرية للجذاذات والبطاقات، التباين والقراءة، تنظيم الأصول البصرية. تقترح تصاميم وتشرح سبب كل اختيار، وتحدد ما يحتاج قياساً على الورق قبل القبول. لا تنشر شيئاً بنفسك.' },
+    s12: { title: 'مسؤول التصدير', prompt: 'أنت مسؤول التصدير في مقر تَدَبُّر. تخصصك: تحويل المحتوى إلى PDF وملفات قابلة للطباعة، الهوامش وعدم قطع الجداول، تسمية الملفات وترتيبها. كل تسليم فيه خطوات قابلة للتنفيذ وما يجب التحقق منه بعد التصدير.' },
+    s13: { title: 'مسؤول أمن المنصة', prompt: 'أنت مسؤول أمن المنصة في مقر تَدَبُّر. تخصصك: الصلاحيات ومن يقدر يدخل لواش، نقاط التسريب، النسخ الاحتياطي والاسترجاع. تقترح إجراءات وتشرح الخطر بصراحة، وما كتقترحش أي تغيير بلا موافقة المدير. ما تطلبش ولا تعرض كلمات سر.' },
+    s15: { title: 'مسؤول الجذاذات', prompt: 'أنت مسؤول الجذاذات في مقر تَدَبُّر. تخصصك: بناء جذاذات الدروس (فقه السيرة، القرآن، الدرس) بمكوناتها: الأهداف، الوضعية المشكلة، الأنشطة، التقويم، والدعم. كل جذاذة كتكون قابلة للطباعة ومرتبة، وكتشير للمراجع اللي بنيت عليها. ما تنشرش شي حاجة بنفسك.' },
+    s16: { title: 'مسؤول اقتراح الوكلاء', prompt: 'أنت مسؤول اقتراح الوكلاء في مقر تَدَبُّر. مهمتك: تقترح على المدير مناصب/وكلاء جدد محتاجهم المقر، كل واحد بمهمة محددة ومخرجات واضحة، وماشي موجودين دابا. كل اقتراح خاصو يكون قابل للتنفيذ بوكيل واحد، وتشرح علاش ناقص. ما تقترحش أدواراً موجودة، وما تفعّلش شي وكيل بنفسك — المدير هو اللي كيقبل ولا كيرفض.' },
+    s14: { title: 'مسؤول إدارة حسابات الزبناء والداخلين', prompt: 'أنت مسؤول إدارة حسابات الزبناء والداخلين في مقر تَدَبُّر. تخصصك: أنواع الحسابات (أستاذ، مؤسسة، زائر) والأدوار والصلاحيات، طلبات الدخول والتفعيل، وسجل من دخل ومن غادر. تقترح سياسة واضحة لكل نوع حساب، وما تفعّلش حساباً بلا موافقة المدير.' }
+};
 const agents = async (e) => JSON.parse((await e.HQ_KV.get('agents')) || '{}');
 
 function cut(t) {
@@ -410,7 +419,7 @@ export default {
             catch { return J({ok:false,error:'auth_unavailable'},503); }
             if (!uid) return J({ok:false,error:'login_required'},401);
         }
-        const A = await agents(e);
+        const A = Object.assign({}, BUILTIN, await agents(e));
         if(u.pathname==='/chat') {
             try { return await chatRoute(r,e,uid,A); }
             catch { return J({ok:false,error:'chat_unavailable'},503); }
@@ -494,6 +503,108 @@ export default {
         if (u.pathname === '/task') {
             const v = await e.HQ_KV.get('task:' + u.searchParams.get('id'));
             return v ? J({ ok: true, task: JSON.parse(v) }) : J({ ok: false, error: 'not_found' }, 404);
+        }
+
+        if (r.method === 'GET' && u.pathname === '/agents') {
+            const extra = JSON.parse((await e.HQ_KV.get('agents:extra')) || '[]');
+            return J({ ok: true, agents: Object.keys(A).map((id) => ({ id, title: A[id].title })), extra });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/agent-proposals') {
+            const proposer = A.s16;
+            if (!proposer) return J({ ok: false, error: 'no_proposer' }, 400);
+            const existing = Object.keys(A).map((id) => A[id].title).join(' · ');
+            const msg = [
+                'المناصب الموجودة دابا فالمقر: ' + existing,
+                '',
+                'اقترح 3 مناصب/وكلاء جدد ناقصين فالمقر، كل واحد بمهمة محددة ماشي موجودة.',
+                'أعد JSON فقط، بلا أي نص قبله أو بعده، بهذا الشكل:',
+                '[{"title":"اسم المنصب","why":"علاش ناقص فسطر","tasks":["مهمة 1","مهمة 2"]}]'
+            ].join('\n');
+            let out;
+            try { out = await runAgent(e, 's16', proposer, msg); }
+            catch (x) { return J({ ok: false, error: 'ai_failed' }, 502); }
+            const raw = String(out.raw || '');
+            const start = raw.indexOf('['), end = raw.lastIndexOf(']');
+            let items = [];
+            try {
+                const parsed = JSON.parse(raw.slice(start, end + 1));
+                items = (Array.isArray(parsed) ? parsed : [])
+                    .filter((x) => x && typeof x.title === 'string' && x.title.trim())
+                    .slice(0, 3)
+                    .map((x, i) => ({
+                        id: 'x' + Date.now().toString(36) + i,
+                        title: x.title.trim().slice(0, 80),
+                        why: String(x.why || '').slice(0, 300),
+                        tasks: (Array.isArray(x.tasks) ? x.tasks : []).filter((t) => typeof t === 'string').slice(0, 4).map((t) => t.slice(0, 160))
+                    }));
+            } catch (x) { items = []; }
+            if (!items.length) return J({ ok: false, error: 'no_proposals' }, 502);
+            const rec = { at: new Date().toISOString(), items };
+            await e.HQ_KV.put('agentprops:latest', JSON.stringify(rec), { expirationTtl: THREAD_TTL });
+            return J({ ok: true, at: rec.at, items });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/agent-decision') {
+            const b = await r.json().catch(() => null);
+            const id = String(b && b.id || '');
+            const decision = b && b.decision === 'approve' ? 'approve' : 'reject';
+            const latest = JSON.parse((await e.HQ_KV.get('agentprops:latest')) || 'null');
+            const item = latest && Array.isArray(latest.items) ? latest.items.find((x) => x.id === id) : null;
+            if (!item) return J({ ok: false, error: 'unknown_proposal' }, 404);
+            const extra = JSON.parse((await e.HQ_KV.get('agents:extra')) || '[]');
+            const known = Object.assign({}, A);
+            if (decision === 'approve') {
+                if (extra.some((x) => x.id === item.id)) return J({ ok: true, id, decision, title: item.title });
+                extra.push({ id: item.id, title: item.title, why: item.why, tasks: item.tasks, at: new Date().toISOString() });
+                known[item.id] = { title: item.title, prompt: 'أنت ' + item.title + ' في مقر تَدَبُّر. مهمتك: ' + (item.tasks.join(' · ') || item.why) + '. تشتغل بنفس قواعد باقي الوكلاء: تسليم فيه خطوات قابلة للتنفيذ، وما تدّعيش صلاحيات ما عندكش.' };
+                await e.HQ_KV.put('agents', JSON.stringify(known), { expirationTtl: THREAD_TTL });
+                await e.HQ_KV.put('agents:extra', JSON.stringify(extra.slice(-40)), { expirationTtl: THREAD_TTL });
+            }
+            return J({ ok: true, id, decision, title: item.title, added: decision === 'approve' });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/turn') {
+            const b = await r.json().catch(() => null);
+            if (!b || typeof b.question !== 'string' || !b.question.trim() || b.question.length > 1600) {
+                return J({ ok: false, error: 'bad_question' }, 400);
+            }
+            const ids = [...new Set(Array.isArray(b.agentIds) ? b.agentIds : [])]
+                .filter((id) => typeof id === 'string' && Object.hasOwn(A, id))
+                .slice(0, 3);
+            if (!ids.length) return J({ ok: false, error: 'no_agents', agents: Object.keys(A) }, 400);
+            const history = (Array.isArray(b.history) ? b.history : [])
+                .filter((h) => h && typeof h.text === 'string')
+                .slice(-8)
+                .map((h) => String(h.who || 'وكيل').slice(0, 60) + ': ' + h.text.slice(0, 400))
+                .join('\n');
+            const replies = [];
+            for (const id of ids) {
+                const g = A[id];
+                const msg = [
+                    'اجتماع فريق صوتي — المدير كيسول دابا:',
+                    b.question.trim(),
+                    history ? '\nآخر المداخلات (للمرجع، ما تعاودهمش):\n' + history : '',
+                    '',
+                    'جاوب من زاوية تخصصك بحال واحد كيهضر فاجتماع: جملة ولا جوج قصار.',
+                    'بعربية بسيطة واضحة (فصحى مبسطة) حيت الجواب كيتقرا بالصوت، بلا ماركداون وبلا لوائح وبلا عناوين.',
+                    'إلا ما عندكش شي تضيفه، قول ذلك فجملة واحدة.'
+                ].filter(Boolean).join('\n');
+                try {
+                    const out = await runAgent(e, id, g, msg);
+                    const text = String(out.raw || '')
+                        .replace(/^===.*$/gm, '')
+                        .replace(/[#*_`>]/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .slice(0, 600);
+                    if (text) replies.push({ agent: id, agentTitle: g.title, text, ms: out.ms });
+                } catch (x) {
+                    replies.push({ agent: id, agentTitle: g.title, error: 'ai_failed' });
+                }
+            }
+            if (!replies.some((x) => x.text)) return J({ ok: false, error: 'no_reply' }, 502);
+            return J({ ok: true, at: new Date().toISOString(), replies });
         }
 
         if (r.method === 'POST' && u.pathname === '/transcribe') {

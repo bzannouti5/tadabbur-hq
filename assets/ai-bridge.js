@@ -79,6 +79,7 @@
     /* ------------------------------------------- دورة التكليف: الوكيل كيخدم بوحدو */
 
     async function tick() {
+        hydrateAgents();
         if (!authed()||!window.HQ||busy) return;
         var HQ=window.HQ;
         var a=(HQ.assignments||[]).find(function(x){return !x.demo&&((x.ai&&x.ai.state==='running'&&x.status==='in_progress')||(x.status==='assigned'&&(!x.ai||x.ai.state==='retry')));});
@@ -452,7 +453,7 @@
 
     function beginLiveMeeting() {
         if (!authed() || liveMeeting) return;
-        var staff = (window.HQ && window.HQ.staff || []).slice(0, 10);
+        var staff = (window.HQ && window.HQ.staff || []).slice(0, 20);
         if (!staff.length) return;
         var AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
@@ -475,10 +476,11 @@
             '<textarea id="hq-live-edit" hidden maxlength="1600" rows="3" aria-label="صحح المداخلة" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><button type="button" data-live="edit">صلّح</button>' +
             '<button type="button" data-live="raw" hidden>شوف الخام</button><button type="button" data-live="send" hidden>صيفط للوكلاء</button><button type="button" data-live="discard">ما تصيفطش</button></div><div id="hq-live-raw" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;color:#60491e;margin-top:6px"></div></div>' +
+            '<div id="hq-live-agents" role="group" aria-label="شكون كيهضر فهاد السؤال" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px"></div>' +
             '<div id="hq-live-log" role="log" aria-label="نص المداخلات" style="min-height:85px;max-height:47vh;overflow:auto;padding-inline:2px"></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' +
             '<button type="button" data-live="send-audio" disabled>وقف التسجيل وصيفط</button>' +
-            '<button type="button" data-live="stop" disabled>وقّف القراية</button>' +
+            '<button type="button" data-live="stop" disabled>قطع الوكيل</button>' +
             '<button type="button" data-live="replay" disabled>عاود آخر الردود</button>' +
             '<button type="button" data-live="end">سالي الاجتماع</button></div>';
         box.querySelectorAll('button').forEach(function (b) {
@@ -496,6 +498,42 @@
         var lastSpeech=0, firstSpeech=0, above=0, audioEpoch=0;
         function resetDraft(){ clearTimeout(reviewTimer); review.hidden=true; input.value=''; }
         var ended = false, last = [], recent = [], captured = 0, currentRequest = null;
+        var picked = {};
+        picked[staff[0].id] = true;
+        if (staff[1]) picked[staff[1].id] = true;
+        var chips = box.querySelector('#hq-live-agents');
+        function paintChips() {
+            chips.replaceChildren();
+            staff.forEach(function (x) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.setAttribute('data-pick', x.id);
+                b.setAttribute('aria-pressed', picked[x.id] ? 'true' : 'false');
+                b.textContent = x.short || x.title;
+                b.style.cssText = 'border-radius:999px;padding:5px 9px;font:600 12px Cairo,system-ui;cursor:pointer;' +
+                    (picked[x.id] ? 'background:#0b5c3a;color:#fff;border:1px solid #0b5c3a' : 'background:#f3f8f4;color:#2b4a3a;border:1px solid #c9d8cd');
+                chips.appendChild(b);
+            });
+            var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length;
+            chips.setAttribute('data-count', String(n));
+        }
+        paintChips();
+        function chosen() {
+            return staff.filter(function (x) { return picked[x.id]; }).map(function (x) { return x.id; }).slice(0, 3);
+        }
+        /* إلا سمّى المدير وكيل بالاسم، كنقدموه ونخليوه هو اللي كيجاوب */
+        function targetByName(text) {
+            var t = String(text || '');
+            var hit = staff.filter(function (x) {
+                var words = (x.short || '').replace(/^(مسؤول|مسؤولة)\s+/, '').split(/\s+/).filter(function (w) { return w.length > 2; });
+                return words.some(function (w) { return t.indexOf(w) >= 0; });
+            });
+            if (!hit.length) return false;
+            picked = {};
+            hit.slice(0, 3).forEach(function (x) { picked[x.id] = true; });
+            paintChips();
+            return true;
+        }
         function status(text) { state.textContent = text; }
         function notice(text) { warn.textContent = text; warn.hidden = !text; }
         function line(who, text) {
@@ -590,7 +628,7 @@
             var done=true;
             for (var i=0;i<items.length && !ended && epoch===audioEpoch;i++) {
                 var x=items[i];
-                status('وكيل ' + (i+1) + ' كيهضر: ' + x.who);
+                status('كيهضر دابا: ' + x.who);
                 if (x.el && logPane.contains(x.el)) {
                     logPane.scrollTop += x.el.getBoundingClientRect().top - logPane.getBoundingClientRect().top - 8;
                 }
@@ -641,18 +679,19 @@
             var request=new AbortController();currentRequest=request;
             var timeout=setTimeout(function(){request.abort();},60000);
             try {
-                var before=recent.length ? '\nسياق المداخلات والردود السابقة (للمرجع فقط):\n'+recent.join('\n').slice(-1150) : '';
+                targetByName(text);
+                var ids=chosen();
+                if(!ids.length){notice('اختار وكيل واحد على الأقل.');listen();return;}
+                ++captured;
                 var sending=setTimeout(function(){if(!ended&&phase==='thinking')status('الوكلاء كيفكّرو…');},700);
-                var r=await hqFetch(API+'/meeting',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
-                    agentIds:staff.map(function(x){return x.id;}), title:'اجتماع مباشر · المداخلة '+(++captured),
-                    brief:'جاوب المداخلة الحالية من تخصصك بواحد أو جوج جمل قصيرة بالدارجة المغربية أو العربية الواضحة، بلا لوائح.\nالمداخلة الحالية: '+text+before
+                var r=await hqFetch(API+'/turn',{method:'POST',headers:{'content-type':'application/json'},signal:request.signal,body:JSON.stringify({
+                    agentIds:ids, question:text, history:recent
                 })});
                 var answer=await r.json();
                 if (ended) return;
-                if (!r.ok||!answer.ok||!answer.meeting||!Array.isArray(answer.meeting.results)) throw Error('meeting');
-                last=answer.meeting.results.filter(function(x){return !x.error&&(x.body||x.delivery);}).map(function(x){
-                    var body=bounded(x.body||x.delivery,1100).replace(/[#*_`>]/g,'').trim();
-                    return {who:bounded(x.agentTitle,100)||'وكيل',text:body};
+                if (!r.ok||!answer.ok||!Array.isArray(answer.replies)) throw Error('turn');
+                last=answer.replies.filter(function(x){return !x.error&&x.text;}).map(function(x){
+                    return {who:bounded(x.agentTitle,100)||'وكيل',text:bounded(x.text,600)};
                 });
                 last.forEach(function(x){x.el=line(x.who,x.text);});
                 recent.push('المدير: '+text+'\n'+last.map(function(x){return x.who+': '+x.text.slice(0,90);}).join('\n'));
@@ -665,6 +704,18 @@
             } finally { clearTimeout(timeout); clearTimeout(sending); if(currentRequest===request)currentRequest=null; }
         }
         box.addEventListener('click',function(e){
+            var pickEl = e.target.closest && e.target.closest('[data-pick]');
+            if (pickEl) {
+                var pid = pickEl.getAttribute('data-pick');
+                if (picked[pid] && Object.keys(picked).filter(function (k) { return picked[k]; }).length === 1) return;
+                picked[pid] = !picked[pid];
+                if (Object.keys(picked).filter(function (k) { return picked[k]; }).length > 3) {
+                    picked[pid] = false;
+                    notice('ثلاثة وكلاء كافيين فالسؤال الواحد. حيّد واحد قبل ما تزيد.');
+                } else notice('');
+                paintChips();
+                return;
+            }
             var action=e.target.getAttribute('data-live');
             if ((action==='edit'||action==='raw')&&phase==='preview') {
                 clearTimeout(reviewTimer); phase='editing';input.hidden=false;
@@ -848,6 +899,93 @@
 
     window.HQChat = { open: function (id) { openChat(id); } };
     document.addEventListener('click',function(e){if(e.target.closest('[data-hq-chat]'))openChat();});
+
+    /* ------------------------------------------------ وكلاء مقترحون ومقبولون */
+
+    var hydrated = false;
+    function hydrateAgents() {
+        if (hydrated || !authed() || !window.HQ) return;
+        hydrated = true;
+        hqFetch(API + '/agents').then(function (r) { return r.json(); }).then(function (d) {
+            if (!d || !d.ok || !Array.isArray(d.extra)) return;
+            var added = false;
+            d.extra.forEach(function (x) {
+                if (!x || !x.id || !window.HQ.addAgent) return;
+                if (window.HQ.staff.some(function (s) { return s.id === x.id; })) return;
+                if (window.HQ.addAgent(x)) added = true;
+            });
+            if (added) chip('تنزاد وكيل جديد للمقر', 'ok');
+        }).catch(function () { hydrated = false; });
+    }
+
+    function agentPropsPanel() {
+        if (!authed()) return;
+        var old = document.getElementById('hq-props');
+        if (old) { old.remove(); return; }
+        var box = document.createElement('dialog');
+        box.id = 'hq-props';
+        box.dir = 'rtl';
+        box.style.cssText = 'width:min(94vw,560px);max-height:86dvh;overflow:auto;padding:16px;border:1px solid #1f3a5e;border-radius:16px;font:14px/1.65 Cairo,system-ui;box-sizing:border-box';
+        box.innerHTML = '<header style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+            '<strong style="font-size:18px">اقتراحات وكلاء جديدة</strong>' +
+            '<button type="button" class="btn secondary" data-props="close">سدّ</button></header>' +
+            '<p class="muted" style="margin:6px 0 10px">وكيل الاقتراحات كيقترح مناصب ناقصة بمهامها. حتى واحد ما كيتزاد للمقر إلا إلا قبلتيه.</p>' +
+            '<button type="button" class="btn" data-props="gen">اقترح دابا</button>' +
+            '<div role="status" style="margin:8px 0;color:#8ba0bd"></div>' +
+            '<div data-props="list"></div>';
+        document.body.appendChild(box);
+        box.showModal();
+        var list = box.querySelector('[data-props=list]'), status = box.querySelector('[role=status]');
+        function itemHTML(x) {
+            return '<div class="prop-card" style="border:1px solid #1f3a5e;border-radius:12px;padding:10px;margin-bottom:8px;background:#0a1322">' +
+                '<b style="color:#eaf3ff;display:block">' + htmlText(x.title) + '</b>' +
+                (x.why ? '<div style="color:#9fb6d2;font-size:13px">' + htmlText(x.why) + '</div>' : '') +
+                (x.tasks && x.tasks.length ? '<ul style="margin:6px 0;padding-inline-start:18px;color:#cfe0f6">' + x.tasks.map(function (t) { return '<li>' + htmlText(t) + '</li>'; }).join('') + '</ul>' : '') +
+                '<div style="display:flex;gap:8px;margin-top:6px">' +
+                '<button type="button" class="btn" data-decide="approve" data-id="' + htmlText(x.id) + '">وافق وزيدو</button>' +
+                '<button type="button" class="btn secondary" data-decide="reject" data-id="' + htmlText(x.id) + '">رفض</button>' +
+                '</div></div>';
+        }
+        function load(items) {
+            list.innerHTML = items.map(itemHTML).join('') || '<p class="muted">ما كاين حتى اقتراح دابا.</p>';
+        }
+        box.addEventListener('click', function (e) {
+            var t = e.target;
+            if (t.getAttribute('data-props') === 'close') { box.close(); return; }
+            if (t.getAttribute('data-props') === 'gen') {
+                t.disabled = true; status.textContent = 'وكيل الاقتراحات كيكتب…';
+                hqFetch(API + '/agent-proposals', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        t.disabled = false;
+                        if (!d || !d.ok || !Array.isArray(d.items)) { status.textContent = 'ما قدرش يقترح دابا. عاود جرّب.'; return; }
+                        status.textContent = 'ها ' + d.items.length + ' اقتراحات. راجعهم وقرر.';
+                        load(d.items);
+                    }).catch(function () { t.disabled = false; status.textContent = 'ما وصلش الاقتراح. عاود.'; });
+                return;
+            }
+            var dec = t.getAttribute('data-decide');
+            if (!dec) return;
+            t.disabled = true;
+            hqFetch(API + '/agent-decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.getAttribute('data-id'), decision: dec }) })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d || !d.ok) { status.textContent = 'ما تسجلش القرار. عاود.'; t.disabled = false; return; }
+                    status.textContent = dec === 'approve' ? ('تنزاد: ' + d.title + ' — كيبان دابا فالمقر') : ('ترفض: ' + d.title);
+                    if (dec === 'approve' && d.added) {
+                        hqFetch(API + '/agents').then(function (r) { return r.json(); }).then(function (g) {
+                            (g.extra || []).forEach(function (x) {
+                                if (window.HQ && window.HQ.addAgent && !window.HQ.staff.some(function (s) { return s.id === x.id; })) window.HQ.addAgent(x);
+                            });
+                        }).catch(function () {});
+                    }
+                    var card = t.closest('.prop-card');
+                    if (card) card.style.opacity = '.55';
+                }).catch(function () { t.disabled = false; status.textContent = 'ما وصلش القرار. عاود.'; });
+        });
+        box.addEventListener('close', function () { box.remove(); });
+    }
+    window.HQProps = { open: agentPropsPanel };
 
     function mountUI() {
         if (uiOn || !authed()) return;

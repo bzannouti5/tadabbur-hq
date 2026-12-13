@@ -25,10 +25,22 @@
         { id: 's9', n: 9, title: 'مسؤول الجودة والاختبارات', short: 'مسؤولة الجودة', floor: 2, office: 'مكتب ٩', unit: 'لا شيء قائم اليوم', state: 'غير موجود', powers: 'تسجل الأخطاء وتوثقها؛ لا اختبار آلي في المنصة اليوم', tasks: ['اختبار كل وحدة واكتشاف الأخطاء', 'اختبار الهاتف والحاسوب', 'سلامة حفظ البيانات والصلاحيات'],
           look: { skin: '#c98d63', hair: '#2a2320', hijab: '#8a8f9a', shirt: '#5b6470', bottom: '#3a3f47', glasses: true, h: 0.95 } },
         { id: 's10', n: 10, title: 'مسؤول المستخدمين والدعم', short: 'مسؤول الدعم', floor: 2, office: 'مكتب ١٠', unit: 'لوحة إدارة المستخدمين', state: 'جزئي', powers: 'يقرأ حسابات الأساتذة وحالاتها؛ لا نظام تذاكر بعد', tasks: ['حسابات الأساتذة وطلبات المساعدة', 'تنظيم الملاحظات والاقتراحات', 'إعداد الشروحات'],
-          look: { skin: '#8a5a3b', hair: '#141110', shirt: '#b5643c', bottom: '#33302c', beard: true, h: 1 } }
+          look: { skin: '#8a5a3b', hair: '#141110', shirt: '#b5643c', bottom: '#33302c', beard: true, h: 1 } },
+        { id: 's11', n: 11, title: 'مسؤول التصميم والديزاين', short: 'مسؤول التصميم', floor: 2, office: 'مكتب ١١', unit: 'الهوية البصرية والجذاذات', state: 'يعمل', powers: 'يقترح تصاميم ويراجعها؛ النشر بعد موافقتك', tasks: ['هوية الجذاذات والبطاقات', 'مراجعة التباين والقراءة', 'تنظيم الأصول البصرية'],
+          look: { skin: '#c98d63', hair: '#2a2320', hijab: '#3f6b8a', shirt: '#7a5b8f', bottom: '#2f3b45', h: 0.96 } },
+        { id: 's12', n: 12, title: 'مسؤول التصدير', short: 'مسؤول التصدير', floor: 2, office: 'مكتب ١٢', unit: 'تصدير PDF والطباعة', state: 'يعمل', powers: 'يجهّز ملفات التصدير ويقيسها؛ لا ينشر بنفسه', tasks: ['تصدير الجذاذات والملخصات', 'قياس الهوامش وعدم القطع', 'تسمية الملفات وترتيبها'],
+          look: { skin: '#a9714b', hair: '#1e1916', shirt: '#4a6b5a', bottom: '#2f3b33', beard: true, h: 1.02 } },
+        { id: 's13', n: 13, title: 'مسؤول أمن المنصة', short: 'مسؤول الأمن', floor: 2, office: 'مكتب ١٣', unit: 'الصلاحيات وسلامة البيانات', state: 'يعمل', powers: 'يفحص الصلاحيات والتسريب والنسخ الاحتياطي؛ ما كيبدلش شي حاجة بلا موافقتك', tasks: ['مراجعة من كيقدر يدخل لواش', 'فحص نقاط التسريب والحماية', 'خطة نسخ احتياطي واسترجاع'],
+          look: { skin: '#8a5a3b', hair: '#141110', shirt: '#2f3b45', bottom: '#1f262d', beard: true, h: 1 } },
+        { id: 's14', n: 14, title: 'مسؤول إدارة حسابات الزبناء والداخلين', short: 'مسؤول الحسابات', floor: 2, office: 'مكتب ١٤', unit: 'حسابات الأساتذة والمدارس والزوار', state: 'يعمل', powers: 'يقترح أدواراً وصلاحيات لكل حساب؛ التفعيل بموافقتك', tasks: ['تنظيم أنواع الحسابات والأدوار', 'مراجعة طلبات الدخول والتفعيل', 'سجل من دخل ومن غادر'],
+          look: { skin: '#e0b48c', hair: '#241d1a', shirt: '#5c6f9c', bottom: '#3a3550', h: 0.98 } },
+        { id: 's15', n: 15, title: 'مسؤول الجذاذات', short: 'مسؤول الجذاذات', floor: 2, office: 'مكتب ١٥', unit: 'جذاذات الدروس والبطاقات', state: 'يعمل', powers: 'يبني الجذاذة كاملة ويجهّزها للتصدير؛ النشر بعد موافقتك', tasks: ['جذاذات فقه السيرة والقرآن والدرس', 'الأهداف والوضعية والتقويم', 'مراجعة المراجع قبل التسليم'],
+          look: { skin: '#c98d63', hair: '#241d1a', shirt: '#3f6b8a', bottom: '#2f3b45', glasses: true, h: 1.01 } },
+        { id: 's16', n: 16, title: 'مسؤول اقتراح الوكلاء', short: 'مسؤول الاقتراحات', floor: 2, office: 'مكتب ١٦', unit: 'توسيع طاقم المقر', state: 'يعمل', powers: 'يقترح مناصب جديدة؛ ما كيزيدش وكيل بلا موافقتك', tasks: ['اقتراح مناصب ناقصة بمهام محددة', 'شرح علاش المنصب ناقص', 'متابعة اللي تنقبل واللي ترفض'],
+          look: { skin: '#a9714b', hair: '#1e1916', shirt: '#6b7f5a', bottom: '#3b3a33', beard: true, h: 1 } }
     ];
 
-    /* أدوار تنظيمية ليست من العشرة: المدير العام، مدير الفريق، ومكتب شاغر */
+    /* أدوار تنظيمية ليست من الوكلاء: المدير العام، مدير الفريق، ومكتب شاغر */
     var DIRECTOR = { id: 'dir', title: 'المدير العام', floor: 3, look: { skin: '#d9a678', hair: '#2b2320', shirt: '#2b3440', bottom: '#22282f', tie: true, beard: true, h: 1.02 } };
     var LEAD = { id: 'tm', title: 'مدير الفريق', floor: 1, look: { skin: '#c98d63', hair: '#1e1916', shirt: '#46596e', bottom: '#2d333a', glasses: true, h: 1.01 } };
 
@@ -421,8 +433,24 @@
 
     var OFFICE_POS = {
         s1: [-6.4, -3.1], s4: [-3.2, -3.1], s5: [0, -3.1], s7: [3.2, -3.1], s2: [6.4, -3.1],
-        s3: [-6.4, 1.4], s6: [-3.2, 1.4], s8: [0, 1.4], s9: [3.2, 1.4], s10: [6.4, 1.4]
+        s3: [-6.4, 1.4], s6: [-3.2, 1.4], s8: [0, 1.4], s9: [3.2, 1.4], s10: [6.4, 1.4],
+        s11: [-6.4, 4.9], s12: [-3.2, 4.9], s13: [0, 4.9], s14: [3.2, 4.9], s15: [6.4, 4.9],
+        s16: [-3.2, -5.8]
     };
+
+    /* مواضع احتياطية للوكلاء اللي كيقترحهم وكيل الاقتراحات وكتقبلهم */
+    var EXTRA_POS = [[-0.4, -5.8], [2.4, -5.8], [5.0, -5.8], [-6.4, -5.8]];
+
+    function placeNewAgent(id) {
+        for (var i = 0; i < EXTRA_POS.length; i++) {
+            var p = EXTRA_POS[i];
+            var taken = Object.keys(OFFICE_POS).some(function (k) {
+                return OFFICE_POS[k][0] === p[0] && OFFICE_POS[k][1] === p[1];
+            });
+            if (!taken) { OFFICE_POS[id] = p; return true; }
+        }
+        return false;
+    }
 
     var SHORT_STATE = { free: 'متاح', busy: 'مشتغل', wait: 'بانتظار', away: 'استراحة' };
 
@@ -471,7 +499,8 @@
             '<span class="o3d-live"><i></i>حي</span></div>' +
             '<div class="o3d-body">' +
             '<div class="o3d-canvas" id="o3d-canvas"></div>' +
-            '<aside class="o3d-side" aria-label="وكلاء المقر"><h3>الوكلاء <span>' + STAFF.length + '</span></h3>' + rows + '</aside>' +
+            '<aside class="o3d-side" aria-label="وكلاء المقر"><h3>الوكلاء <span>' + STAFF.length + '</span></h3>' +
+            '<button type="button" class="o3d-props" data-act="agentprops">اقتراحات وكلاء جديدة</button>' + rows + '</aside>' +
             '</div>' +
             '<div class="o3d-foot">' +
             '<div class="o3d-stats"><span>مفتوح <b>' + c.open + '</b></span><span>متأخر <b>' + c.late + '</b></span>' +
@@ -532,7 +561,7 @@
         }).join('');
 
         var callout = '<div class="callout"><strong>الوكلاء كيخدمو فعلاً</strong>' +
-            '<p>كل وكيل من العشرة عندو دور مكتوب، وكينفّذ التكليف اللي كتعطيه ليه ويرجع تسليم بالنتيجة. القرار الأخير — القبول ولا الإرجاع — كيبقى بيدك، والسجل كيسجّل غير اللي وقع.</p></div>';
+            '<p>كل وكيل من الخمسة عشر عندو دور مكتوب، وكينفّذ التكليف اللي كتعطيه ليه ويرجع تسليم بالنتيجة. القرار الأخير — القبول ولا الإرجاع — كيبقى بيدك، والسجل كيسجّل غير اللي وقع.</p></div>';
 
         var legacyStage = legacyStageHTML();
         var stageBlock = officeOn() ? officeStageHTML(legacyStage) : legacyStage;
@@ -590,7 +619,7 @@
               '<div class="row-btns"><button type="button" class="btn" data-act="assign" data-staff="' + s.id + '">أسند التكليف</button></div>' +
               (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '<p class="muted">التكليف يُسجّل في هذا المتصفح ويظهر في صفحة التكليفات.</p>') +
               '</div>'
-            : '<div class="callout" style="margin-top:12px"><strong>بطاقة دور، لا موظف من العشرة</strong><p>هذا الدور لا يستقبل تكليفات في هذه النسخة: التكليفات تُسند إلى الموظفين العشرة من لوحة التكليفات أو من بطاقاتهم.</p></div>';
+            : '<div class="callout" style="margin-top:12px"><strong>بطاقة دور، لا وكيل من الفريق</strong><p>هذا الدور لا يستقبل تكليفات في هذه النسخة: التكليفات تُسند إلى الوكلاء الخمسة عشر من لوحة التكليفات أو من بطاقاتهم.</p></div>';
 
         return '<h2 class="group">بطاقة الموظف</h2><div class="person">' + head +
             '<dl class="kv">' +
@@ -689,7 +718,7 @@
     function newTaskHTML() {
         var nt = state.newTask;
         return '<div class="panel"><h3>تكليف مباشر</h3>' +
-            '<p class="muted">أسند من هنا مباشرة إلى أي موظف من العشرة، بلا حاجة للدخول إلى مكتبه.</p>' +
+            '<p class="muted">أسند من هنا مباشرة إلى أي وكيل من الخمسة عشر، بلا حاجة للدخول إلى مكتبه.</p>' +
             '<div class="form">' +
             '<label class="field"><span>الموظف</span><select data-ndraft="staffId">' + staffOptions(nt.staffId, true) + '</select></label>' +
             '<label class="field"><span>عنوان التكليف</span><input type="text" data-ndraft="title" value="' + esc(nt.title) + '" placeholder="مثال: تجهيز تقرير نتائج الدورة الأولى"></label>' +
@@ -1155,6 +1184,26 @@
         try { document.documentElement.classList.toggle('hq-authed', !!(AUTH.user && allowed(AUTH.user))); } catch (e) {}
         if (AUTH.user && allowed(AUTH.user)) {
             window.HQ = {
+                addAgent: function (meta) {
+                    if (!meta || !meta.id) return false;
+                    if (STAFF.some(function (x) { return x.id === meta.id; })) return true;
+                    STAFF.push({
+                        id: meta.id,
+                        n: STAFF.length + 1,
+                        title: meta.title,
+                        short: meta.title.replace(/^مسؤول\s+/, 'مسؤول '),
+                        floor: 2,
+                        office: 'مكتب جديد',
+                        unit: meta.why || 'منصب مقترح ومقبول من المدير',
+                        state: 'يعمل',
+                        powers: 'وكيل جديد: كيستقبل التكليفات وكيجاوب من تخصصو',
+                        tasks: (meta.tasks && meta.tasks.length) ? meta.tasks : ['مهام المنصب كتتحدد فالتكليف'],
+                        look: { skin: '#c98d63', hair: '#241d1a', shirt: '#4a6b8a', bottom: '#2f3b45', h: 1 }
+                    });
+                    placeNewAgent(meta.id);
+                    render();
+                    return true;
+                },
                 sessionId: AUTH.user.uid,
                 getToken: AUTH.user.getIdToken.bind(AUTH.user),
                 get assignments() { return assignments; },
@@ -1238,7 +1287,7 @@
             '<nav class="tabs" aria-label="أقسام المقر">' + '<button type="button" data-hq-chat>حوار مع وكيل</button>' + nav + '</nav>' +
             '</div></header>' +
             '<div class="wrap">' +
-            (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: عشرة موظفين (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
+            (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: خمسة عشر وكيلاً (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
             '<footer>الوكلاء كينفّذو التكليفات عبر الـWorker ويرجعو التسليم، والحوار معاهم كيتحفظ. التكليفات وحالاتها محفوظة في هذا المتصفح. لا كتابة على منصة تَدَبُّر من هنا.</footer>' +
             '</div>';
@@ -1361,6 +1410,7 @@
             return;
         }
         if (name === 'ochat') { officeChat(id); return; }
+        if (name === 'agentprops') { if (window.HQProps && window.HQProps.open) window.HQProps.open(); return; }
         if (name === 'ozoom') { if (window.HQOffice && window.HQOffice.zoomBy) window.HQOffice.zoomBy(el.getAttribute('data-z') === '1' ? 1 : -1); return; }
         if (name === 'oreset') { if (window.HQOffice && window.HQOffice.reset) window.HQOffice.reset(); return; }
         if (name === 'resume') { resumeSignIn(); return; }

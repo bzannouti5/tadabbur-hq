@@ -90,7 +90,8 @@ window.HQOffice = (function () {
         /* لوحة الاسم كسبرايت */
         var label = labelSprite(agent);
         var alt = agent && Math.round(Math.abs(agent.x) * 10) % 2 === 1;
-        label.position.set(0, ((agent && agent.z > 0) ? 2.95 : 2.4) + (alt ? 0.32 : 0), 0.1);
+        var base = agent && agent.z > 3 ? 3.55 : (agent && agent.z < -4 ? 3.7 : ((agent && agent.z > 0) ? 2.95 : 2.4));
+        label.position.set(0, base + (alt ? 0.32 : 0), 0.1);
         desk.add(label);
         desk.userData = { agent: agent && agent.id, kind: 'desk' };
         desk.traverse(function (o) { if (o.isMesh) { o.userData.agent = agent && agent.id; } });
