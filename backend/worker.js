@@ -395,7 +395,8 @@ const THREAD_TTL=10368000;
    - كل تكليف برمجي كيمشي على فرع جديد agent/<id>/<taskId>، عمرو ما يلمس main.
    - بلا GH_TOKEN (Worker secret) الخدمة كترجع خطأ واضح، ما كاين حتى جواب ديمو.
    - حدود: 3 ملفات و400 سطر فالتكليف الواحد. */
-const CODE_REPO = 'bzannouti5/tadabbur-hq';
+const CODE_REPO_DEFAULT = 'bzannouti5/tadabbur-hq';
+function codeRepo(e) { return (e && typeof e.CODE_REPO === 'string' && e.CODE_REPO.trim()) ? e.CODE_REPO.trim() : CODE_REPO_DEFAULT; }
 const CODE_BASE = 'main';
 const CODE_MAX_FILES = 3;
 const CODE_MAX_LINES = 400;
@@ -448,6 +449,33 @@ async function ghApi(e, path, init) {
     return { ok: res.ok, status: res.status, json, text };
 }
 
+function applyUnifiedDiff(oldText, diff) {
+    const src = String(oldText || '').split('\n');
+    const lines = String(diff || '').replace(/\r/g, '').split('\n');
+    const out = [];
+    let si = 0;
+    for (const l of lines) {
+        if (l.startsWith('---') || l.startsWith('+++') || l.startsWith('diff ') || l.startsWith('index ')) continue;
+        const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(l);
+        if (m) {
+            const start = Math.max(0, Number(m[1]) - 1);
+            while (si < start && si < src.length) out.push(src[si++]);
+            continue;
+        }
+        if (l.startsWith('+')) { out.push(l.slice(1)); continue; }
+        if (l.startsWith('-')) {
+            if (src[si] !== l.slice(1)) throw Error('diff_mismatch');
+            si++; continue;
+        }
+        if (l.startsWith(' ')) {
+            if (src[si] !== l.slice(1)) throw Error('diff_mismatch');
+            out.push(src[si++]); continue;
+        }
+    }
+    while (si < src.length) out.push(src[si++]);
+    return out.join('\n');
+}
+
 function pickJsonObject(raw) {
     const t = String(raw || '');
     const a = t.indexOf('{'), b = t.lastIndexOf('}');
@@ -472,18 +500,39 @@ async function codeTask(e, uid, b) {
     }
 
     const taskId = 'c-' + crypto.randomUUID().slice(0, 8);
+    const named = (Array.isArray(b.files) ? b.files : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, CODE_MAX_FILES);
+    let readBlock = '';
+    if (named.length) {
+        const parts = [];
+        let totalBytes = 0;
+        for (const pth of named) {
+            if (!codePathAllowed(pth)) return { status: 400, body: { ok: false, error: 'path_not_allowed', message: 'المسار ممنوع: ' + pth } };
+            const cur = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
+            if (!cur.ok) return { status: 404, body: { ok: false, error: 'file_not_found', message: 'ما لقيتش الملف فالمستودع: ' + pth, status_code: cur.status } };
+            const text = b64decodeUtf8(cur.json.content || '');
+            const bytes = new TextEncoder().encode(text).length;
+            if (bytes > 40960) return { status: 400, body: { ok: false, error: 'file_too_big', message: 'الملف كبير — قسّمو: ' + pth, bytes } };
+            totalBytes += bytes;
+            if (totalBytes > 122880) return { status: 400, body: { ok: false, error: 'files_too_big', message: 'المجموع كبير — قسّمو على تكليفات أصغر.', bytes: totalBytes } };
+            parts.push('### الملف: ' + pth + '\n```\n' + text.split('\n').map((l, i) => String(i + 1).padStart(4) + '| ' + l).join('\n') + '\n```');
+        }
+        readBlock = parts.join('\n\n');
+    }
+
     const msg = [
         'التكليف البرمجي: ' + title,
         brief ? 'المطلوب: ' + brief : '',
+        readBlock ? '\nالكود الحالي من المستودع (مع أرقام السطور):\n' + readBlock : '',
         '',
         'أعد JSON فقط، بلا أي نص قبله أو بعده، بهاد الشكل:',
-        '{"summary":"شنو بدلت فسطر ولا جوج","files":[{"path":"المسار من جذر المستودع","content":"النص الكامل الجديد للملف"}],"notes":["ملاحظة"]}',
+        '{"summary":"شنو بدلت فسطر ولا جوج","files":[{"path":"المسار","diff":"@@ -10,3 +10,4 @@\\n سطر سياق\\n-سطر قديم\\n+سطر جديد"}],"notes":["ملاحظة"]}',
+        'أو بدل diff، عطي "content" بالنص الكامل الجديد للملف.',
         '',
         'قواعد صارمة:',
         '- أقصى 3 ملفات، وأقصى 400 سطر متبدل فالمجموع.',
-        '- content هو النص الكامل الجديد للملف، ماشي patch.',
-        '- ممنوع: .github/، wrangler.*، backend/agents.json، أي ملف فيه مفاتيح أو أسرار.',
-        '- إلا كان التعديل كبير، قسّمو على تكليفات صغيرة.'
+        '- diff خاصو يكون unified diff صحيح على الكود اللي فوق: سطور السياق مطابقة بالحرف.',
+        '- ممنوع: .github/، wrangler.*، backend/agents.json، أي ملف فيه مفاتيح.',
+        '- إلا ما قدرتش تصلح، رجع {"error":"cannot"} وبلا أي patch.'
     ].filter(Boolean).join('\n');
 
     let out;
@@ -491,6 +540,9 @@ async function codeTask(e, uid, b) {
     catch (x) { return { status: 502, body: { ok: false, error: 'ai_failed', message: '' + x } }; }
 
     const parsed = pickJsonObject(out.raw);
+    if (parsed && parsed.error) {
+        return { status: 200, body: { ok: false, error: 'agent_declined', message: 'الوكيل قال: ما قدرتش نصلح هادشي.', summary: String(parsed.summary || '').slice(0, 300) } };
+    }
     if (!parsed || !Array.isArray(parsed.files) || !parsed.files.length) {
         return { status: 502, body: { ok: false, error: 'bad_patch', message: 'الموديل ما رجعش تعديل مقروء.', raw: String(out.raw || '').slice(0, 600) } };
     }
@@ -502,28 +554,33 @@ async function codeTask(e, uid, b) {
     let totalLines = 0;
     for (const f of parsed.files) {
         const pth = String((f && f.path) || '').trim();
-        const content = (f && typeof f.content === 'string') ? f.content : '';
         if (!codePathAllowed(pth)) {
             return { status: 400, body: { ok: false, error: 'path_not_allowed', message: 'المسار ممنوع: ' + pth } };
         }
-        if (!content.trim()) return { status: 400, body: { ok: false, error: 'empty_file', message: 'ملف خاوي: ' + pth } };
-        const cur = await ghApi(e, '/repos/' + CODE_REPO + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
-        if (cur.status === 0) return { status: 503, body: { ok: false, error: 'no_github_token', message: 'ما قدرتش ننفذ: GitHub ما تجاوبش.' } };
-        const oldText = (cur.ok && cur.json && cur.json.content) ? b64decodeUtf8(cur.json.content) : '';
+        const cur = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(pth) + '?ref=' + CODE_BASE);
+        const exists = !!cur.ok;
+        const oldText = exists ? b64decodeUtf8(cur.json.content || '') : '';
+        let content = (typeof f.content === 'string') ? f.content : '';
+        if (!content && typeof f.diff === 'string' && f.diff.trim()) {
+            if (!exists) return { status: 404, body: { ok: false, error: 'file_not_found', message: 'الملف ماشي فالمستودع: ' + pth } };
+            try { content = applyUnifiedDiff(oldText, f.diff); }
+            catch (x) { return { status: 400, body: { ok: false, error: 'diff_mismatch', message: 'الـdiff ما طابقش الكود الحالي: ' + pth } }; }
+        }
+        if (!content.trim()) return { status: 400, body: { ok: false, error: 'empty_file', message: 'ما كاين لا content لا diff صالح: ' + pth } };
         const changed = countChangedLines(oldText, content);
         totalLines += changed;
-        files.push({ path: pth, content, changed, exists: !!cur.ok, sha: cur.ok && cur.json ? cur.json.sha : null });
+        files.push({ path: pth, content, changed, exists, sha: exists ? cur.json.sha : null });
     }
     if (totalLines > CODE_MAX_LINES) {
         return { status: 400, body: { ok: false, error: 'too_big', message: 'كبير بزاف — قسّمو على تكليفات صغيرة.', lines: totalLines, limit: CODE_MAX_LINES } };
     }
 
     const branch = 'agent/' + agentId + '/' + taskId;
-    const baseRef = await ghApi(e, '/repos/' + CODE_REPO + '/git/ref/heads/' + CODE_BASE);
+    const baseRef = await ghApi(e, '/repos/' + codeRepo(e) + '/git/ref/heads/' + CODE_BASE);
     if (!baseRef.ok) {
         return { status: 502, body: { ok: false, error: 'github_base_failed', status_code: baseRef.status, message: 'ما قدرتش نقرا الفرع الأساسي.' } };
     }
-    const newRef = await ghApi(e, '/repos/' + CODE_REPO + '/git/refs', {
+    const newRef = await ghApi(e, '/repos/' + codeRepo(e) + '/git/refs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: baseRef.json.object.sha })
     });
@@ -532,7 +589,7 @@ async function codeTask(e, uid, b) {
     }
 
     for (const f of files) {
-        const put = await ghApi(e, '/repos/' + CODE_REPO + '/contents/' + encodeURI(f.path), {
+        const put = await ghApi(e, '/repos/' + codeRepo(e) + '/contents/' + encodeURI(f.path), {
             method: 'PUT', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
                 message: 'وكيل ' + agentId + ': ' + title + ' (' + taskId + ')',
@@ -546,7 +603,7 @@ async function codeTask(e, uid, b) {
         }
     }
 
-    const pr = await ghApi(e, '/repos/' + CODE_REPO + '/pulls', {
+    const pr = await ghApi(e, '/repos/' + codeRepo(e) + '/pulls', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
             title: '[' + g.title + '] ' + title,
