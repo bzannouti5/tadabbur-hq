@@ -562,7 +562,7 @@ async function codeTask(e, uid, b) {
             } else {
                 shown = text.split('\n').map((l, i) => String(i + 1).padStart(4) + '| ' + l).join('\n');
             }
-            totalBytes += bytes;
+            totalBytes += shown.length;
             if (totalBytes > CODE_READ_MAX_TOTAL) {
                 return { status: 400, body: { ok: false, error: 'files_too_big', message: 'المجموع كبير — قسّمو على تكليفات أصغر.', bytes: totalBytes } };
             }
