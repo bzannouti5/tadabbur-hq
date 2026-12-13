@@ -89,7 +89,7 @@
         appId: '1:117460517014:web:581965beab1b4670df02b7'
     };
     /* allowlist: نفس حساب المدير المعتمد فالمنصة (ADMIN_EMAILS فـ auth_trial_module.js) */
-    var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com'];
+    var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com', 'bzannouti5@gmail.com'];
     var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, altOpen: false, auth: null };
 
     /* --------------------------------------------- قياس الشاشة والكاميرا */
@@ -500,7 +500,8 @@
             '<div class="o3d-body">' +
             '<div class="o3d-canvas" id="o3d-canvas"></div>' +
             '<aside class="o3d-side" aria-label="وكلاء المقر"><h3>الوكلاء <span>' + STAFF.length + '</span></h3>' +
-            '<button type="button" class="o3d-props" data-act="agentprops">اقتراحات وكلاء جديدة</button>' + rows + '</aside>' +
+            '<button type="button" class="o3d-props" data-act="agentprops">اقتراحات وكلاء جديدة</button>' +
+            '<button type="button" class="o3d-props" data-act="codetask">تنفيذ على الكود (فرع + PR)</button>' + rows + '</aside>' +
             '</div>' +
             '<div class="o3d-foot">' +
             '<div class="o3d-stats"><span>مفتوح <b>' + c.open + '</b></span><span>متأخر <b>' + c.late + '</b></span>' +
@@ -1469,6 +1470,9 @@
                 state.auto = false; state.pan = { x: off.x, y: off.y }; state.zoom = off.zoom;
             }
             render();
+        }
+        else if (name === 'codetask') {
+            if (window.HQCode && window.HQCode.open) window.HQCode.open();
         }
         else if (name === 'live-meet') {
             if (window.HQMeet && window.HQMeet.panel) window.HQMeet.panel();
