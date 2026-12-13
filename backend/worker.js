@@ -333,7 +333,8 @@ async function transcribe(env, bytes, lang, darija) {
 }
 
 const PROJECT = 'tadabbur-platform';
-const DIRECTOR = 'brahimzannouti2025@gmail.com';
+const DIRECTORS = ['brahimzannouti2025@gmail.com', 'bzannouti5@gmail.com'];
+const DIRECTOR = DIRECTORS[0];
 const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let keyCache = { until:0, keys:new Map() };
 let keyLoading;
@@ -371,7 +372,7 @@ async function director(request) {
     const now=Math.floor(Date.now()/1000);
     if(!header||!c||header.alg!=='RS256'||typeof header.kid!=='string'||header.kid.length>128
       ||c.aud!==PROJECT||c.iss!=='https://securetoken.google.com/'+PROJECT||typeof c.sub!=='string'||!c.sub||c.sub.length>128
-      ||c.email_verified!==true||typeof c.email!=='string'||c.email.toLowerCase()!==DIRECTOR
+      ||c.email_verified!==true||typeof c.email!=='string'||DIRECTORS.indexOf(c.email.toLowerCase())<0
       ||!Number.isInteger(c.exp)||c.exp<=now||!Number.isInteger(c.iat)||c.iat>now+30
       ||!Number.isInteger(c.auth_time)||c.auth_time>now+30) return null;
     const key=(await googleKeys()).get(header.kid);
