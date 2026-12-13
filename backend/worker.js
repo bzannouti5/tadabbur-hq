@@ -395,7 +395,7 @@ const THREAD_TTL=10368000;
    - كل تكليف برمجي كيمشي على فرع جديد agent/<id>/<taskId>، عمرو ما يلمس main.
    - بلا GH_TOKEN (Worker secret) الخدمة كترجع خطأ واضح، ما كاين حتى جواب ديمو.
    - حدود: 3 ملفات و400 سطر فالتكليف الواحد. */
-const CODE_REPO_DEFAULT = 'bzannouti5/tadabbur-hq';
+const CODE_REPO_DEFAULT = 'bzannouti5/tadabbur-site';
 function codeRepo(e) { return (e && typeof e.CODE_REPO === 'string' && e.CODE_REPO.trim()) ? e.CODE_REPO.trim() : CODE_REPO_DEFAULT; }
 const baseBranchCache = new Map();
 async function codeBase(e) {
