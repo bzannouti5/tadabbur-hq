@@ -620,7 +620,7 @@
             submit(wav,manual);
         }
         function bounded(text, n) { return String(text || '').trim().slice(0,n); }
-        function noVoiceNotice() { notice('القراءة العربية ما متوفراش هنا. الردود باقية مكتوبة؛ فالتطبيق ثبّت صوت عربي محلي من إعدادات تحويل النص لكلام.'); }
+        function noVoiceNotice() { notice('الصوت العربي غير متوفر في هذا المتصفح، لذلك تبقى الردود مكتوبة. في التطبيق، ثبّت صوتاً عربياً من إعدادات تحويل النص إلى كلام في هاتفك.'); }
         async function play(items) {
             phase='speaking';
             var epoch=++audioEpoch;

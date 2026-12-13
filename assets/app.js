@@ -561,7 +561,7 @@
         }).join('');
 
         var callout = '<div class="callout"><strong>الوكلاء كيخدمو فعلاً</strong>' +
-            '<p>كل وكيل من الخمسة عشر عندو دور مكتوب، وكينفّذ التكليف اللي كتعطيه ليه ويرجع تسليم بالنتيجة. القرار الأخير — القبول ولا الإرجاع — كيبقى بيدك، والسجل كيسجّل غير اللي وقع.</p></div>';
+            '<p>كل وكيل من الستة عشر عندو دور مكتوب، وكينفّذ التكليف اللي كتعطيه ليه ويرجع تسليم بالنتيجة. القرار الأخير — القبول ولا الإرجاع — كيبقى بيدك، والسجل كيسجّل غير اللي وقع.</p></div>';
 
         var legacyStage = legacyStageHTML();
         var stageBlock = officeOn() ? officeStageHTML(legacyStage) : legacyStage;
@@ -619,7 +619,7 @@
               '<div class="row-btns"><button type="button" class="btn" data-act="assign" data-staff="' + s.id + '">أسند التكليف</button></div>' +
               (state.error ? '<p class="error">' + esc(state.error) + '</p>' : '<p class="muted">التكليف يُسجّل في هذا المتصفح ويظهر في صفحة التكليفات.</p>') +
               '</div>'
-            : '<div class="callout" style="margin-top:12px"><strong>بطاقة دور، لا وكيل من الفريق</strong><p>هذا الدور لا يستقبل تكليفات في هذه النسخة: التكليفات تُسند إلى الوكلاء الخمسة عشر من لوحة التكليفات أو من بطاقاتهم.</p></div>';
+            : '<div class="callout" style="margin-top:12px"><strong>بطاقة دور، لا وكيل من الفريق</strong><p>هذا الدور لا يستقبل تكليفات في هذه النسخة: التكليفات تُسند إلى الوكلاء الستة عشر من لوحة التكليفات أو من بطاقاتهم.</p></div>';
 
         return '<h2 class="group">بطاقة الموظف</h2><div class="person">' + head +
             '<dl class="kv">' +
@@ -718,7 +718,7 @@
     function newTaskHTML() {
         var nt = state.newTask;
         return '<div class="panel"><h3>تكليف مباشر</h3>' +
-            '<p class="muted">أسند من هنا مباشرة إلى أي وكيل من الخمسة عشر، بلا حاجة للدخول إلى مكتبه.</p>' +
+            '<p class="muted">أسند من هنا مباشرة إلى أي وكيل من الستة عشر، بلا حاجة للدخول إلى مكتبه.</p>' +
             '<div class="form">' +
             '<label class="field"><span>الموظف</span><select data-ndraft="staffId">' + staffOptions(nt.staffId, true) + '</select></label>' +
             '<label class="field"><span>عنوان التكليف</span><input type="text" data-ndraft="title" value="' + esc(nt.title) + '" placeholder="مثال: تجهيز تقرير نتائج الدورة الأولى"></label>' +
@@ -1279,15 +1279,15 @@
             '<img class="logoimg" src="assets/logo.webp" alt="شعار منصة تَدَبُّر">' +
             '<div class="titles"><h1>المقر الإداري الافتراضي</h1>' +
             '<p class="sub">منصة تَدَبُّر · نغم القيم واللسان التدبّري</p></div>' +
-            '<div class="facts"><span class="fchip">مفتوح: ' + c.open + '</span>' +
-            '<span class="fchip wait">بانتظار قرارك: ' + c.wait + '</span>' +
+            '<div class="facts" dir="rtl"><span class="fchip" dir="rtl">مفتوح <b>' + c.open + '</b></span>' +
+            '<span class="fchip wait" dir="rtl">بانتظار قرارك <b>' + c.wait + '</b></span>' +
             '<span class="fchip me" dir="ltr" title="الحساب المتصل">' + esc(emailOf(AUTH.user)) + '</span>' +
             '<button type="button" class="fchip out" data-act="signout">خروج</button></div>' +
             '</div>' +
             '<nav class="tabs" aria-label="أقسام المقر">' + '<button type="button" data-hq-chat>حوار مع وكيل</button>' + nav + '</nav>' +
             '</div></header>' +
             '<div class="wrap">' +
-            (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: خمسة عشر وكيلاً (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
+            (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: ستة عشر وكيلاً (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
             '<footer>الوكلاء كينفّذو التكليفات عبر الـWorker ويرجعو التسليم، والحوار معاهم كيتحفظ. التكليفات وحالاتها محفوظة في هذا المتصفح. لا كتابة على منصة تَدَبُّر من هنا.</footer>' +
             '</div>';

@@ -553,3 +553,4 @@ body.hq-dark .sub { color:#a9bcd6; }
 #hq-meet #hq-meet-go { background:#2b8f66 !important; color:#04101c !important; }
 #hq-meet #hq-meet-live { background:#10233c !important; color:#cfe0f6 !important; border-color:#1f3a5e !important; }
 #hq-meet strong { color:#eaf3ff !important; }
+.fchip b { font-weight: 700; unicode-bidi: isolate; }

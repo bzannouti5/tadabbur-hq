@@ -582,6 +582,7 @@ export default {
             for (const id of ids) {
                 const g = A[id];
                 const msg = [
+                    'أنت ' + g.title + ' في مقر تَدَبُّر. جاوب بصفتك هاد المنصب، ماشي بصفتك وكيل عام.',
                     'اجتماع فريق صوتي — المدير كيسول دابا:',
                     b.question.trim(),
                     history ? '\nآخر المداخلات (للمرجع، ما تعاودهمش):\n' + history : '',
