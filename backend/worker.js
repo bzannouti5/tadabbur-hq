@@ -604,7 +604,12 @@ export default {
                     replies.push({ agent: id, agentTitle: g.title, error: 'ai_failed' });
                 }
             }
-            if (!replies.some((x) => x.text)) return J({ ok: false, error: 'no_reply' }, 502);
+            if (!replies.some((x) => x.text)) {
+                const msg = replies.some((x) => x.error)
+                    ? 'الوكلاء ما قدروش يجاوبو دابا (خطأ فالموديل). عاود جرّب من بعد شوية.'
+                    : 'ما وصلناش جواب من الوكلاء. عاود جرّب من بعد شوية.';
+                return J({ ok: false, error: 'ai_failed', message: msg, replies }, 502);
+            }
             return J({ ok: true, at: new Date().toISOString(), replies });
         }
 

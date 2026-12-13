@@ -689,7 +689,10 @@
                 })});
                 var answer=await r.json();
                 if (ended) return;
-                if (!r.ok||!answer.ok||!Array.isArray(answer.replies)) throw Error('turn');
+                if (!r.ok||!answer.ok||!Array.isArray(answer.replies)) {
+                    notice((answer&&answer.message)?bounded(answer.message,200):'ما قدرناش نجيبو جواب من الوكلاء دابا. عاود جرّب.');
+                    listen(); return;
+                }
                 last=answer.replies.filter(function(x){return !x.error&&x.text;}).map(function(x){
                     return {who:bounded(x.agentTitle,100)||'وكيل',text:bounded(x.text,600)};
                 });
