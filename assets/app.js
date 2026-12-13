@@ -516,6 +516,8 @@
     function mountOffice() {
         var host = document.getElementById('o3d-canvas');
         if (!host || !officeOn()) return;
+        /* الهاتف: ما كنحمّلوش WebGL — المقر كيتعرض كقائمة وكلاء كاملة العرض */
+        if (narrow()) { host.hidden = true; host.style.display = 'none'; return; }
         var fb = document.getElementById('o3d-fallback');
         var ok = false;
         try {
@@ -854,10 +856,13 @@
         var here = staff.filter(function (x) { return x.p.cls === 'busy' || x.p.cls === 'wait'; }).length;
 
         var head = '<h2 class="group">الاجتماعات</h2>' +
-            '<div class="callout"><strong>عرض حالة فقط — لا حوار</strong>' +
-            '<p>الموظفون لا يتكلمون ولا يجيبون في هذا الاجتماع: ما يظهر هنا هو ما سجّلته أنت من تكليفات وحالات. لا يوجد وكيل ذكاء اصطناعي في المقر.</p></div>' +
+            '<div class="panel" style="border-top-color:#2b8f66"><strong style="display:block;margin-bottom:6px">اجتماع مباشر بالصوت</strong>' +
+            '<p class="muted" style="margin:0 0 10px">سول سؤالك، و2-3 وكلاء كيجاوبو واحد من بعد واحد من زاوية مناصبهم، والردود كتتقرا بالصوت.</p>' +
+            '<button type="button" class="btn" data-act="live-meet" style="width:100%;min-height:48px">بدا اجتماع مباشر بالصوت</button></div>' +
+            '<div class="callout"><strong>لوحة الحالة</strong>' +
+            '<p>هاد اللوحة كتعرض حالة الفريق والتكليفات المسجّلة. للجواب من الوكلاء، استعمل الاجتماع المباشر فوق.</p></div>' +
             '<div class="panel"><div class="row-btns">' +
-            '<button type="button" class="btn" data-act="meet-all">اجتماع عام — ناد الجميع</button>' +
+            '<button type="button" class="btn secondary" data-act="meet-all">جدول الفريق كامل</button>' +
             '<label class="field" style="max-width:280px"><span>استدعاء موظف</span>' +
             '<select data-ndraft="meetStaff">' + staffOptions(state.meetStaff, false) + '</select></label>' +
             '<button type="button" class="btn secondary" data-act="summon">استدعِ الموظف</button>' +
@@ -1272,6 +1277,17 @@
             .map(function (t) {
                 return '<a href="' + t[1] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + '</a>';
             }).join('');
+        /* شريط سفلي للهاتف: نفس الأقسام، أهداف لمس كبيرة، بلا سكرول أفقي */
+        var bottomNav = [['home', '#/', '⌂', 'المقر'], ['tasks', '#/tasks', '☑', 'التكليفات'], ['mic', '', '🎙', 'تكليف بالصوت'],
+            ['meeting', '#/meeting', '◉', 'الاجتماعات'], ['board', '#/board', '▦', 'لوحة المدير'], ['log', '#/log', '≡', 'السجل']]
+            .map(function (t) {
+                if (t[0] === 'mic') {
+                    return '<button type="button" class="bnav-mic" data-hq-mic aria-label="بدا تسجيل تكليف بالصوت">' +
+                        '<i aria-hidden="true">' + t[2] + '</i><span>' + t[3] + '</span></button>';
+                }
+                return '<a href="' + t[1] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' +
+                    '<i aria-hidden="true">' + t[2] + '</i><span>' + t[3] + '</span></a>';
+            }).join('');
 
         document.getElementById('app').innerHTML =
             '<header class="topbar"><div class="tb">' +
@@ -1285,7 +1301,9 @@
             '<button type="button" class="fchip out" data-act="signout">خروج</button></div>' +
             '</div>' +
             '<nav class="tabs" aria-label="أقسام المقر">' + '<button type="button" data-hq-chat>حوار مع وكيل</button>' + nav + '</nav>' +
-            '</div></header>' +
+            '</div>' +
+            '<nav class="bottomnav" id="hq-bottomnav" aria-label="تنقل سريع">' + bottomNav + '</nav>' +
+            '</header>' +
             '<div class="wrap">' +
             (view === 'home' && !narrow() ? '<p class="intro">مقر ثلاثي الأبعاد يتنقل فيه المدير: ستة عشر وكيلاً (رجال ونساء) فوق كل واحد اسمه وحالته ومهمته الحالية، ومكتب المدير العام، ومكتب مدير الفريق، ومكتب شاغر، وباحة استراحة. التكليفات تُسجَّل وتُسند وتُنقل وتُتبادل، ولوحة تعرض ما يجري فعلاً.</p>' : '') +
             body +
@@ -1439,6 +1457,10 @@
                 state.auto = false; state.pan = { x: off.x, y: off.y }; state.zoom = off.zoom;
             }
             render();
+        }
+        else if (name === 'live-meet') {
+            if (window.HQMeet && window.HQMeet.panel) window.HQMeet.panel();
+            else if (window.HQMeet && window.HQMeet.live) window.HQMeet.live();
         }
         else if (name === 'meet-all') { state.meetMode = 'all'; state.selected = null; render(); }
         else if (name === 'summon') { state.meetMode = 'one'; state.selected = state.meetStaff; render(); }

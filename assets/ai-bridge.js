@@ -223,6 +223,16 @@
         b.innerHTML = micIcon;
         b.addEventListener('click', toggleRecording);
         document.body.appendChild(b);
+        /* زر الميكرو فالشريط السفلي ديال الهاتف */
+        if (!window.__hqMicDelegated) {
+            window.__hqMicDelegated = true;
+            document.addEventListener('click', function (ev) {
+                var t = ev.target && ev.target.closest ? ev.target.closest('[data-hq-mic]') : null;
+                if (!t) return;
+                ev.preventDefault();
+                toggleRecording();
+            });
+        }
     }
 
     function setField(attr, value) {
@@ -478,6 +488,10 @@
             '<button type="button" data-live="raw" hidden>شوف الخام</button><button type="button" data-live="send" hidden>صيفط للوكلاء</button><button type="button" data-live="discard">ما تصيفطش</button></div><div id="hq-live-raw" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;color:#60491e;margin-top:6px"></div></div>' +
             '<div id="hq-live-agents" role="group" aria-label="شكون كيهضر فهاد السؤال" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px"></div>' +
             '<div id="hq-live-log" role="log" aria-label="نص المداخلات" style="min-height:85px;max-height:47vh;overflow:auto;padding-inline:2px"></div>' +
+            '<div id="hq-live-type" style="display:flex;gap:6px;margin-top:8px">' +
+            '<input id="hq-live-ask" type="text" maxlength="1600" placeholder="ولا كتب سؤالك هنا…" aria-label="اكتب سؤالك" ' +
+            'style="flex:1;min-width:0;padding:10px;border:1px solid #1f3a5e;border-radius:10px;background:#0a1322;color:#e8f1ff;font:inherit">' +
+            '<button type="button" data-live="ask">صيفط</button></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' +
             '<button type="button" data-live="send-audio" disabled>وقف التسجيل وصيفط</button>' +
             '<button type="button" data-live="stop" disabled>قطع الوكيل</button>' +
@@ -730,6 +744,17 @@
                 var rawPane=box.querySelector('#hq-live-raw');rawPane.hidden=!rawPane.hidden;
                 e.target.textContent=rawPane.hidden?'شوف الخام':'خبّي الخام';
             }
+            if (action==='ask') {
+                var askEl = box.querySelector('#hq-live-ask');
+                var q = bounded(askEl.value, 1600);
+                if (!q) { notice('كتب سؤالك الأول.'); return; }
+                if (!chosen().length) { notice('اختار وكيل واحد على الأقل من الشرائح.'); return; }
+                askEl.value = '';
+                phase = 'editing';
+                input.value = q;
+                sendDraft();
+                return;
+            }
             if (action==='send-audio') finishAudio(true);
             if (action==='send') sendDraft();
             if (action==='discard'&&(phase==='editing'||phase==='preview')) listen();
@@ -854,6 +879,8 @@
         b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.5 19.5a4.6 4.6 0 0 1 5-4.3"/></svg>';
         b.addEventListener('click', meetingPanel);
         document.body.appendChild(b);
+        /* مدخل للاجتماع من صفحة الاجتماعات (مهم على الهاتف فين كيتخبى الزر العائم) */
+        window.HQMeet = { panel: meetingPanel, live: beginLiveMeeting };
     }
 
     /* ------------------------------------------------------------------ تشغيل */
