@@ -881,6 +881,94 @@
         document.body.appendChild(b);
         /* مدخل للاجتماع من صفحة الاجتماعات (مهم على الهاتف فين كيتخبى الزر العائم) */
         window.HQMeet = { panel: meetingPanel, live: beginLiveMeeting };
+
+    /* ============================ تنفيذ على الكود ============================
+       كل شي كيتقرا من KV (/code-tasks). بلا GitHub token الواجهة كتقول «ما قدرتش ننفذ». */
+    function codePanel() {
+        if (!authed()) return;
+        var old = document.getElementById('hq-code');
+        if (old) { old.remove(); return; }
+        var staff = (window.HQ && window.HQ.staff) || [];
+        var box = document.createElement('dialog');
+        box.id = 'hq-code';
+        box.dir = 'rtl';
+        box.style.cssText = 'width:min(94vw,620px);max-height:88dvh;overflow:auto;padding:16px;border:1px solid #1f3a5e;border-radius:16px;background:#0b1424;color:#dbe7f8;font:14px/1.65 Cairo,system-ui;box-sizing:border-box';
+        box.innerHTML =
+            '<header style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+            '<strong style="font-size:18px;color:#eaf3ff">تنفيذ على الكود</strong>' +
+            '<button type="button" class="btn secondary" data-code="close">سدّ</button></header>' +
+            '<p class="muted" style="margin:6px 0 10px;color:#9fb6d2">الوكيل كيقرا الملفات من GitHub، كيكتب التعديل على فرع جديد <code dir="ltr">agent/&lt;id&gt;/&lt;taskId&gt;</code>، وكيحل Pull Request. main عمرو ما كيتبدل من هنا. الحد: 3 ملفات و400 سطر.</p>' +
+            '<label class="field" style="display:block;margin-bottom:8px"><span style="color:#8ba0bd">الوكيل</span>' +
+            '<select data-code="agent" style="width:100%;padding:10px;border-radius:10px;border:1px solid #1f3a5e;background:#0a1322;color:#e8f1ff;font:inherit">' +
+            staff.map(function (s) { return '<option value="' + htmlText(s.id) + '">' + htmlText(s.short || s.name || s.id) + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="field" style="display:block;margin-bottom:8px"><span style="color:#8ba0bd">التكليف</span>' +
+            '<input data-code="title" maxlength="250" placeholder="مثال: زيد توثيق قصير لمسار التنفيذ" style="width:100%;padding:10px;border-radius:10px;border:1px solid #1f3a5e;background:#0a1322;color:#e8f1ff;font:inherit"></label>' +
+            '<label class="field" style="display:block;margin-bottom:10px"><span style="color:#8ba0bd">التفاصيل (اختياري)</span>' +
+            '<textarea data-code="brief" rows="3" maxlength="4000" style="width:100%;padding:10px;border-radius:10px;border:1px solid #1f3a5e;background:#0a1322;color:#e8f1ff;font:inherit"></textarea></label>' +
+            '<button type="button" class="btn" data-code="go" style="width:100%;min-height:48px">نفّذ على فرع جديد</button>' +
+            '<div data-code="status" role="status" style="margin:10px 0;color:#9fb6d2"></div>' +
+            '<h4 style="margin:14px 0 8px;color:#eaf3ff;font-size:15px">آخر التكليفات المسجّلة</h4>' +
+            '<div data-code="list" style="color:#cfe0f6"></div>';
+        document.body.appendChild(box);
+        box.showModal();
+        var statusEl = box.querySelector('[data-code=status]'), listEl = box.querySelector('[data-code=list]');
+        function itemHTML(x) {
+            var open = x.status === 'pr_open';
+            return '<div class="code-card" style="border:1px solid #1f3a5e;border-radius:12px;padding:10px;margin-bottom:8px;background:#0a1322">' +
+                '<b style="color:#eaf3ff;display:block">' + htmlText(x.agentTitle || x.agent) + ' — ' + htmlText(x.title) + '</b>' +
+                '<div style="color:#9fb6d2;font-size:12.5px" dir="ltr">' + htmlText(x.branch) + '</div>' +
+                '<div style="color:#9fb6d2;font-size:12.5px">' + (x.files || []).map(function (f) { return htmlText(f.path) + ' (+' + f.changed + ')'; }).join('، ') + ' · ' + (x.lines || 0) + ' سطر</div>' +
+                (x.prUrl ? '<a href="' + htmlText(x.prUrl) + '" target="_blank" rel="noopener" style="color:#7ee2b0;font-weight:700">PR #' + htmlText(String(x.pr)) + '</a>' : '') +
+                '<span style="color:#8ba0bd;font-size:12px"> · ' + htmlText(String(x.at || '').slice(0, 16).replace('T', ' ')) + '</span>' +
+                '</div>';
+        }
+        async function loadList() {
+            listEl.innerHTML = '<span class="muted" style="color:#8ba0bd">كنجيب من KV…</span>';
+            try {
+                var r = await hqFetch(API + '/code-tasks');
+                var j = await r.json();
+                if (!r.ok || !j.ok) throw new Error('list');
+                listEl.innerHTML = (j.items && j.items.length) ? j.items.map(itemHTML).join('') : '<span class="muted" style="color:#8ba0bd">ما كاين حتى تكليف مسجّل حتى دابا.</span>';
+            } catch (e) {
+                listEl.innerHTML = '<span style="color:#fbbf24">ما قدرتش نجيب السجل من الخادم.</span>';
+            }
+        }
+        box.addEventListener('click', async function (ev) {
+            var t = ev.target.closest ? ev.target.closest('[data-code]') : null;
+            if (!t) return;
+            var act = t.getAttribute('data-code');
+            if (act === 'close') { box.close(); box.remove(); return; }
+            if (act !== 'go') return;
+            var agent = box.querySelector('[data-code=agent]').value;
+            var title = box.querySelector('[data-code=title]').value.trim();
+            var brief = box.querySelector('[data-code=brief]').value.trim();
+            if (title.length < 3) { statusEl.textContent = 'كتب عنوان التكليف (3 حروف على الأقل).'; return; }
+            t.disabled = true;
+            statusEl.textContent = 'كنصيفط للوكيل… (الموديل، الفرع، والـPR)';
+            try {
+                var r = await hqFetch(API + '/code-task', {
+                    method: 'POST', headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ agent: agent, title: title, brief: brief })
+                });
+                var j = await r.json();
+                if (!r.ok || !j.ok) {
+                    statusEl.innerHTML = '<span style="color:#fbbf24">ما قدرتش ننفذ: ' + htmlText(j.message || j.error || 'خطأ') + '</span>';
+                } else {
+                    statusEl.innerHTML = '<span style="color:#7ee2b0">تحل PR #' + htmlText(String(j.task.pr)) + ' على الفرع <code dir="ltr">' + htmlText(j.task.branch) + '</code> — ' + htmlText(String(j.task.lines)) + ' سطر.</span>';
+                    box.querySelector('[data-code=title]').value = '';
+                    box.querySelector('[data-code=brief]').value = '';
+                    loadList();
+                }
+            } catch (e) {
+                statusEl.innerHTML = '<span style="color:#fbbf24">ما قدرتش ننفذ: الخادم ما تجاوبش.</span>';
+            } finally { t.disabled = false; }
+        });
+        loadList();
+    }
+    window.HQCode = { open: codePanel };
+
+
     }
 
     /* ------------------------------------------------------------------ تشغيل */
