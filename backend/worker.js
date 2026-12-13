@@ -333,8 +333,18 @@ async function transcribe(env, bytes, lang, darija) {
 }
 
 const PROJECT = 'tadabbur-platform';
-const DIRECTORS = ['brahimzannouti2025@gmail.com', 'bzannouti5@gmail.com'];
-const DIRECTOR = DIRECTORS[0];
+/* قائمة الحسابات المسموح لها (مصدر واحد): env.HQ_DIRECTORS ولا هاد الافتراضي. */
+const DIRECTORS_DEFAULT = [
+    'brahimzannouti2025@gmail.com',
+    'bzannouti5@gmail.com',
+    'ezelamare2025@gmail.com',
+    'ezelamare1996@gmail.com'
+];
+function directors(e) {
+    const raw = (e && typeof e.HQ_DIRECTORS === 'string') ? e.HQ_DIRECTORS : '';
+    const list = raw.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    return list.length ? list : DIRECTORS_DEFAULT;
+}
 const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let keyCache = { until:0, keys:new Map() };
 let keyLoading;
@@ -357,7 +367,7 @@ async function googleKeys() {
     })().finally(()=>{keyLoading=null;});
     return keyLoading;
 }
-async function director(request) {
+async function director(request, env) {
     const bearer=request.headers.get('Authorization')||'';
     if(!bearer.startsWith('Bearer ')||bearer.length>8192) return null;
     const fields=bearer.slice(7).split('.');
@@ -372,7 +382,7 @@ async function director(request) {
     const now=Math.floor(Date.now()/1000);
     if(!header||!c||header.alg!=='RS256'||typeof header.kid!=='string'||header.kid.length>128
       ||c.aud!==PROJECT||c.iss!=='https://securetoken.google.com/'+PROJECT||typeof c.sub!=='string'||!c.sub||c.sub.length>128
-      ||c.email_verified!==true||typeof c.email!=='string'||DIRECTORS.indexOf(c.email.toLowerCase())<0
+      ||c.email_verified!==true||typeof c.email!=='string'||directors(env).indexOf(c.email.toLowerCase())<0
       ||!Number.isInteger(c.exp)||c.exp<=now||!Number.isInteger(c.iat)||c.iat>now+30
       ||!Number.isInteger(c.auth_time)||c.auth_time>now+30) return null;
     const key=(await googleKeys()).get(header.kid);
@@ -416,7 +426,7 @@ export default {
         const publicRoute = r.method==='GET' && ['/', '/health', '/vapid-public'].includes(u.pathname);
         let uid;
         if (!publicRoute) {
-            try { uid=await director(r); }
+            try { uid=await director(r, e); }
             catch { return J({ok:false,error:'auth_unavailable'},503); }
             if (!uid) return J({ok:false,error:'login_required'},401);
         }
@@ -431,6 +441,10 @@ export default {
             if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))return J({ok:false,error:'bad_id'},400);
             const record=await e.HQ_KV.get('delivery:'+uid+':'+id);
             return record ? J({ok:true,task:JSON.parse(record)}) : J({ok:false,error:'not_found'},404);
+        }
+
+        if (r.method === 'GET' && u.pathname === '/whoami') {
+            return J({ ok: true, allowed: true, email: String(uid).slice(0, 200) });
         }
 
         if (u.pathname === '/health' || u.pathname === '/') {

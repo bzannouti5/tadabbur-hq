@@ -88,9 +88,9 @@
         messagingSenderId: '117460517014',
         appId: '1:117460517014:web:581965beab1b4670df02b7'
     };
-    /* allowlist: نفس حساب المدير المعتمد فالمنصة (ADMIN_EMAILS فـ auth_trial_module.js) */
-    var DIRECTOR_EMAILS = ['brahimzannouti2025@gmail.com', 'bzannouti5@gmail.com'];
-    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, altOpen: false, auth: null };
+    /* قائمة الحسابات المسموح لها كتقررها الخادم وحدو (env.HQ_DIRECTORS).
+       الواجهة كتأكد بـGET /whoami، وما كتحملش عندها حتى لائحة. */
+    var AUTH = { ready: false, user: null, busy: false, err: '', denied: '', denyWhy: '', ok: '', alt: false, altOpen: false, auth: null, serverOk: null };
 
     /* --------------------------------------------- قياس الشاشة والكاميرا */
     /* أبعاد الغرفة بعد الإسقاط (نفس زوايا الكاميرا في style.css) */
@@ -973,7 +973,7 @@
         if (!em && u.providerData && u.providerData[0]) em = u.providerData[0].email || '';
         return String(em).toLowerCase().trim();
     }
-    function allowed(u) { return !!u && DIRECTOR_EMAILS.indexOf(emailOf(u)) >= 0 && u.emailVerified === true; }
+    function allowed(u) { return !!u && u.emailVerified === true && AUTH.serverOk !== false; }
 
     function authMsg(code, err) {
         var m = {
@@ -1049,7 +1049,7 @@
             '</form>' +
             '<button type="button" class="glink" data-act="forgot">نسيت كلمة السر؟</button>' +
             '</div>' +
-            '<p class="gatefoot">الحساب المسموح: <b dir="ltr">' + esc(DIRECTOR_EMAILS.join(' · ')) + '</b></p>'
+            '<p class="gatefoot">الدخول محصور على حسابات المدير المسجّلة فالخادم.</p>'
         );
     }
 
@@ -1238,11 +1238,15 @@
             AUTH.ready = true;
             AUTH.busy = false;
             AUTH.user = u || null;
-            if (u && !allowed(u)) {
+            if (u && u.emailVerified !== true) {
                 AUTH.denied = emailOf(u);
-                AUTH.denyWhy = (DIRECTOR_EMAILS.indexOf(emailOf(u)) >= 0 && u.emailVerified !== true) ? 'verify' : 'nope';
+                AUTH.denyWhy = 'verify';
                 AUTH.user = null;
                 try { auth.signOut(); } catch (e) {}
+            }
+            if (u && u.emailVerified === true) {
+                AUTH.serverOk = null;
+                verifyAccess(u);
             }
             if (u && allowed(u)) { AUTH.denied = ''; AUTH.denyWhy = ''; AUTH.err = ''; AUTH.ok = ''; AUTH.alt = false; AUTH.altOpen = false; }
             syncHQ();
@@ -1258,6 +1262,22 @@
                 render();
             });
         } catch (e) {}
+    }
+
+    /* الخادم هو اللي كيقرر شكون مسموح: GET /whoami بالتوكن ديال الجلسة */
+    function verifyAccess(u) {
+        var base = 'https://tadabbur-hq-api.bzannouti5.workers.dev';
+        var done = function () { AUTH.ready = true; syncHQ(); route(); };
+        Promise.resolve().then(function () { return u.getIdToken(); }).then(function (t) {
+            return fetch(base + '/whoami', { headers: { authorization: 'Bearer ' + t } });
+        }).then(function (r) {
+            if (r.ok) { AUTH.serverOk = true; AUTH.denied = ''; AUTH.denyWhy = ''; return; }
+            AUTH.serverOk = false;
+            AUTH.denied = emailOf(u);
+            AUTH.denyWhy = 'nope';
+            AUTH.user = null;
+            try { if (AUTH.auth) AUTH.auth.signOut(); } catch (e) {}
+        }).catch(function () { AUTH.serverOk = null; }).then(done);
     }
 
     function render() {
