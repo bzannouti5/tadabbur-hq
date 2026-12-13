@@ -1278,15 +1278,27 @@
                 return '<a href="' + t[1] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + '</a>';
             }).join('');
         /* شريط سفلي للهاتف: نفس الأقسام، أهداف لمس كبيرة، بلا سكرول أفقي */
-        var bottomNav = [['home', '#/', '⌂', 'المقر'], ['tasks', '#/tasks', '☑', 'التكليفات'], ['mic', '', '🎙', 'تكليف بالصوت'],
-            ['meeting', '#/meeting', '◉', 'الاجتماعات'], ['board', '#/board', '▦', 'لوحة المدير'], ['log', '#/log', '≡', 'السجل']]
+        var bIcon = {
+            home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/>',
+            tasks: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="m8 13 2.5 2.5L16 10"/>',
+            mic: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/>',
+            meeting: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="17.5" cy="9.5" r="2.5"/>',
+            board: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+            log: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>'
+        };
+        var icon = function (k) {
+            return '<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+                'stroke-linecap="round" stroke-linejoin="round">' + bIcon[k] + '</svg></i>';
+        };
+        var bottomNav = [['home', '#/', 'المقر'], ['tasks', '#/tasks', 'التكليفات'], ['mic', '', 'صوت'],
+            ['meeting', '#/meeting', 'الاجتماعات'], ['board', '#/board', 'المدير'], ['log', '#/log', 'السجل']]
             .map(function (t) {
                 if (t[0] === 'mic') {
                     return '<button type="button" class="bnav-mic" data-hq-mic aria-label="بدا تسجيل تكليف بالصوت">' +
-                        '<i aria-hidden="true">' + t[2] + '</i><span>' + t[3] + '</span></button>';
+                        icon('mic') + '<span>' + t[2] + '</span></button>';
                 }
                 return '<a href="' + t[1] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' +
-                    '<i aria-hidden="true">' + t[2] + '</i><span>' + t[3] + '</span></a>';
+                    icon(t[0]) + '<span>' + t[2] + '</span></a>';
             }).join('');
 
         document.getElementById('app').innerHTML =

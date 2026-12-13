@@ -565,17 +565,18 @@ body.hq-dark .sub { color:#a9bcd6; }
     grid-template-columns: repeat(6, 1fr); gap: 3px;
     box-shadow: 0 -12px 28px rgba(2, 8, 18, .5);
 }
-#hq-bottomnav a {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    min-height: 54px; border-radius: 12px; text-decoration: none;
-    color: #9db2cd; font: 600 11px Cairo, system-ui; line-height: 1.15;
+#hq-bottomnav a, #hq-bottomnav .bnav-mic {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    height: 56px; min-height: 56px; padding: 4px 2px 2px; border-radius: 12px; text-decoration: none;
+    color: #9db2cd; font: 600 10.5px Cairo, system-ui; line-height: 1.1; white-space: nowrap;
+    box-sizing: border-box; overflow: visible;
 }
-#hq-bottomnav a i { font-style: normal; font-size: 18px; line-height: 1; }
+#hq-bottomnav a span, #hq-bottomnav .bnav-mic span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#hq-bottomnav i { display: flex; align-items: center; justify-content: center; height: 22px; width: 22px; }
+#hq-bottomnav i svg { width: 20px; height: 20px; display: block; overflow: visible; }
 #hq-bottomnav a[aria-current="page"] { background: #2b8f66; color: #04101c; }
-#hq-bottomnav .bnav-mic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    min-height: 54px; border-radius: 12px; border: 0; background: #0b5c3a; color: #eafff5;
-    font: 600 11px Cairo, system-ui; cursor: pointer; padding: 0; }
-#hq-bottomnav .bnav-mic i { font-style: normal; font-size: 18px; line-height: 1; }
+#hq-bottomnav .bnav-mic { border: 1px solid #6b5527; background: #2a2314; color: #f0d9a4; cursor: pointer; }
+#hq-bottomnav .bnav-mic:hover { background: #3a2f16; }
 #hq-bottomnav a:active { background: #10233c; }
 
 @media (max-width: 820px) {
@@ -583,7 +584,8 @@ body.hq-dark .sub { color:#a9bcd6; }
     nav.tabs { display: none !important; }
     #hq-bottomnav { display: grid; }
     .topbar { position: sticky; top: 0; z-index: 40; }
-    .wrap { padding-bottom: calc(88px + var(--sab)) !important; }
+    .wrap { padding-bottom: calc(104px + var(--sab)) !important; }
+    body { padding-bottom: calc(76px + var(--sab)); }
     .brandrow { align-items: flex-start; }
     .facts { display: flex; flex-wrap: wrap; gap: 8px; }
     .fchip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; font-size: 13px; }
@@ -679,12 +681,29 @@ body.hq-dark .sub { color:#a9bcd6; }
 }
 
 @media (max-width: 820px) {
-    #hq-bottomnav .bnav-mic { background: #123a2a; border: 1px solid #2b8f66; color: #d7ffe9; }
-    #hq-bottomnav a[aria-current="page"] { background: #2b8f66; color: #04101c; }
+    
     .o3d-head { padding: 10px 12px !important; }
     .o3d-head b { font-size: 15px !important; }
     .o3d-side h3 { font-size: 14px !important; margin: 4px 6px 8px !important; }
     /* أزرار الاجتماع: شبكة 2×2 باش يوصلها الإبهام */
     #hq-live-room > div:last-child { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
     #hq-live-room > div:last-child button { flex: none !important; width: 100%; }
+}
+
+@media (max-width: 820px) {
+    /* هيدر أخف على الهاتف: الشعار والعنوان والشرائح المفيدة فقط */
+    .titles .sub { display: none; }
+    .fchip.me { display: none; }
+    .brandrow { align-items: center; }
+    .topbar .tb { padding: 8px 12px 0 !important; }
+    .logoimg { width: 40px !important; }
+    .titles h1 { font-size: 16px !important; }
+    .facts { margin-top: 8px; }
+    .fchip { min-height: 40px; padding: 0 12px; font-size: 12.5px; }
+    .fchip.out { min-height: 40px; }
+}
+
+@media (max-width: 820px) {
+    .o3d-head { display: none !important; }
+    .o3d-side { padding-top: 10px !important; }
 }
