@@ -699,8 +699,8 @@ body.hq-dark .sub { color:#a9bcd6; }
     .logoimg { width: 40px !important; }
     .titles h1 { font-size: 16px !important; }
     .facts { margin-top: 8px; }
-    .fchip { min-height: 40px; padding: 0 12px; font-size: 12.5px; }
-    .fchip.out { min-height: 40px; }
+    .fchip { min-height: 44px; padding: 0 12px; font-size: 12.5px; }
+    .fchip.out { min-height: 44px; }
 }
 
 @media (max-width: 820px) {
