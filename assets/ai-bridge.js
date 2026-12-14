@@ -95,7 +95,7 @@
                 r=await hqFetch(API+'/assignment?id='+encodeURIComponent(a.id),{signal:AbortSignal.timeout(15000)});
                 if(r.status===404)throw Error('interrupted');
             } else {
-                r=await hqFetch(API+'/task',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(60000),body:JSON.stringify({agent:chosen,title:a.title,brief:a.brief||'',outputs:a.outputs||'',assignmentId:a.id})});
+                r=await hqFetch(API+'/task',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(60000),body:JSON.stringify({agent:chosen,title:a.title,brief:a.brief||'',outputs:a.outputs||'',context:(a.lesson||a.context||''),assignmentId:a.id})});
             }
             var data=await r.json();if(!r.ok||!data.ok||!data.task)throw Error(r.status===401?'login_required':'delivery_failed');
             if(!same())return;

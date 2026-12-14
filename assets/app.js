@@ -321,7 +321,7 @@
         filter: 'all',
         away: {},
         draft: { title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' },
-        newTask: { staffId: '', title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' },
+        newTask: { staffId: '', title: '', brief: '', outputs: '', lesson: '', due: iso(7), priority: 'عادي' },
         delivery: '',
         review: '',
         error: '',
@@ -731,6 +731,7 @@
             '<label class="field"><span>عنوان التكليف</span><input type="text" data-ndraft="title" value="' + esc(nt.title) + '" placeholder="مثال: تجهيز تقرير نتائج الدورة الأولى"></label>' +
             '<label class="field"><span>المطلوب</span><textarea rows="2" data-ndraft="brief" placeholder="ما المطلوب بالضبط؟">' + esc(nt.brief) + '</textarea></label>' +
             '<label class="field"><span>المخرجات</span><textarea rows="2" data-ndraft="outputs" placeholder="ما الذي يجب أن يصل؟">' + esc(nt.outputs) + '</textarea></label>' +
+            '<label class="field"><span>نص الدرس (اختياري)</span><textarea rows="4" data-ndraft="lesson" placeholder="لصق نص الجذاذة ولا الدرس هنا، باش الوكيل يخدم على المحتوى ماشي على العموميات">' + esc(nt.lesson || '') + '</textarea></label>' +
             '<div class="inline">' +
             '<label class="field"><span>الموعد النهائي</span><input type="date" data-ndraft="due" value="' + esc(nt.due) + '"></label>' +
             '<label class="field"><span>الأولوية</span><select data-ndraft="priority">' +
@@ -1558,7 +1559,7 @@
         assignments.unshift(a);
         record('تكليف جديد: ' + a.title + ' — أُسند إلى ' + (s ? s.short : 'موظف'));
         if (mode === 'direct') {
-            state.newTask = { staffId: staffId, title: '', brief: '', outputs: '', due: iso(7), priority: 'عادي' };
+            state.newTask = { staffId: staffId, title: '', brief: '', outputs: '', lesson: '', due: iso(7), priority: 'عادي' };
             state.open = a.id;
             state.msg = 'أُسند التكليف إلى ' + (s ? s.short : 'الموظف') + ' وسُجّل في القائمة.';
         } else {

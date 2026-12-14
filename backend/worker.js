@@ -201,6 +201,23 @@ function stripFluff(text) {
     return lines.join('\n').trim();
 }
 
+/* تشابه عالي بين جوج نقط؟ كيرجع مثال '2=5' ولا '' */
+function repeatCheck(text) {
+    const lines = String(text || '').split(/\n+/).map((x) => x.trim()).filter((x) => x.length > 12);
+    const toks = (s) => new Set(s.replace(/[^\u0600-\u06ff\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2));
+    for (let i = 0; i < lines.length; i++) {
+        for (let j = i + 1; j < lines.length; j++) {
+            const a = toks(lines[i]), b = toks(lines[j]);
+            if (a.size < 4 || b.size < 4) continue;
+            let inter = 0;
+            for (const w of a) if (b.has(w)) inter++;
+            const jac = inter / (a.size + b.size - inter);
+            if (jac >= 0.72) return (i + 1) + '=' + (j + 1);
+        }
+    }
+    return '';
+}
+
 /* واش الجواب صالح؟ كيرجع سبب الرفض ولا '' */
 function badAnswer(text, usr) {
     const t = String(text || '');
@@ -239,7 +256,9 @@ async function aiComplete(e, sys, usr, maxTokens, opts) {
             const text = stripFluff(await p.run(e, sys, usr, maxTokens));
             const bad = badAnswer(text, usr);
             if (bad) { tried.push({ provider: p.id, model: model, error: bad }); continue; }
-            return { text: String(text).trim(), provider: p.id, model: model, ms: Date.now() - t0, tried };
+            const rep = repeatCheck(text);
+            if (rep) tried.push({ provider: p.id, model: model, error: 'repeat:' + rep });
+            return { text: String(text).trim(), provider: p.id, model: model, ms: Date.now() - t0, tried, weak: rep || '' };
         } catch (x) {
             tried.push({ provider: p.id, model: model, error: String((x && x.message) || x).slice(0, 120) });
         }
@@ -256,7 +275,9 @@ const STRICT_AR = [
     '1. جاوب بالعربية الفصحى فقط.',
     '2. التزم بالشكل المطلوب حرفياً: نفس عدد النقط وعدد الأسطر المطلوب.',
     '3. ممنوع أي حرف غير عربي أو لاتيني داخل الكلمات، وممنوع الشرح الزايد.',
-    '4. كل نقطة فسطر بوحدها، بلا مقدمات ولا خاتمة.'
+    '4. كل نقطة فسطر بوحدها، بلا مقدمات ولا خاتمة.',
+    '5. ما تعاودش نفس الجملة فجوج نقط. كل نقطة خاصها فكرة جديدة من النص.',
+    '6. إلا ما كانش عندك نص الدرس، قولها صريحة فالسطر الأول: «ما عندي نص الدرس، هاد التلخيص عام».'
 ].join('\n');
 
 async function runAgent(env, agentId, g, userMsg) {
@@ -921,7 +942,7 @@ export default {
             const opts = { prefer: typeof b.prefer==='string'?b.prefer:'', skip: Array.isArray(b.skip)?b.skip:[] };
             try {
                 const out = await aiComplete(e, String(b.system||''), b.prompt, cap, opts);
-                return J({ok:true, text: out.text, provider: out.provider, model: out.model, ms: out.ms, tried: out.tried});
+                return J({ok:true, text: out.text, provider: out.provider, model: out.model, ms: out.ms, weak: out.weak || '', tried: out.tried});
             } catch (x) {
                 return J({ok:false, error:'all_providers_failed', tried:(x&&x.tried)||[]},502);
             }
@@ -936,16 +957,19 @@ export default {
             const b = await r.json().catch(()=>null);
             if(!b||typeof b.title!=='string'||!b.title.trim()||b.title.length>250
                 ||typeof b.brief!=='string'||b.brief.length>6000||typeof b.outputs!=='string'||b.outputs.length>1000
+                ||(b.context!==undefined&&typeof b.context!=='string')||(b.context&&b.context.length>12000)
                 ||!/^[A-Za-z0-9_-]{1,80}$/.test(b.assignmentId||'')) return J({ok:false,error:'bad_assignment'},400);
             const storageKey='delivery:'+uid+':'+b.assignmentId;
             const prior=await e.HQ_KV.get(storageKey);
             if(prior)return J({ok:true,task:JSON.parse(prior)});
             const g = Object.hasOwn(A,b.agent) && A[b.agent];
             if (!g) return J({ ok: false, error: 'unknown_agent', agents: Object.keys(A) }, 400);
+            const ctx = String(b.context || '').trim();
             const msg = [
                 'التكليف: ' + b.title,
                 b.brief ? 'المطلوب: ' + b.brief : '',
                 b.outputs ? 'المخرجات: ' + b.outputs : '',
+                ctx ? ('نص الدرس/المحتوى اللي خاصك تخدم عليه:\n' + ctx) : 'ما عندكش نص الدرس. إلا كان التكليف على درس ولا محتوى، قولها صريحة فالسطر الأول: «ما عندي نص الدرس، هاد التلخيص عام».',
                 '',
                 'أعد الإجابة بهذا الشكل بالضبط بلا أي نص قبله أو بعده:',
                 '===DELIVERY===', '<ملخص التسليم في سطر أو سطرين>', '===BODY===', '<العمل الكامل بصيغة Markdown>', '===NOTES===', '<ملاحظة في كل سطر، أو اتركه فارغاً>'
@@ -987,6 +1011,7 @@ export default {
                 parsed: !!q,
                 model: out.model || (e.MODEL || M),
                 provider: out.provider || 'cloudflare',
+                weak: out.weak || '',
                 ms: out.ms
             };
             try {
@@ -997,7 +1022,7 @@ export default {
                 await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({
                     id: rec.id, at: rec.at, agent: rec.agent, agentTitle: rec.agentTitle,
                     title: rec.title, delivery: rec.delivery, body: String(body || '').slice(0, 6000),
-                    provider: rec.provider, ms: rec.ms, status: rec.status, model: rec.model
+                    provider: rec.provider, ms: rec.ms, status: rec.status, model: rec.model, weak: rec.weak || ''
                 }), { expirationTtl: THREAD_TTL });
             } catch { /* The result is already durable under the assignment ID. */ }
             return J({ ok: true, task: rec });
