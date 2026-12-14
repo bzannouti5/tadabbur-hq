@@ -172,6 +172,11 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armPush);
     else armPush();
+    /* الزر كيبان دغيا ملي يتزاد hq-authed (بعد الدخول)، وكيتخبى ملي يخرج */
+    try {
+        new MutationObserver(function () { renderPushCard(); })
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
     window.HQPush = { enable: ensurePush, disable: disablePush, state: pushState, refresh: renderPushCard };
 
     /* البوابة: ما كيترسم حتى شي حاجة حتى يكون المدير داخل (app.js كيزيد hq-authed). */
