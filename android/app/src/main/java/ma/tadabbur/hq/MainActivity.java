@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -47,8 +48,11 @@ public class MainActivity extends Activity {
 
     private static final String TAG = "TadabburHQ";
     private static final String START_URL = "https://bzannouti5.github.io/tadabbur-hq/";
-    private static final int BRAND = 0xFF0B5C3A;
-    private static final String APP_VERSION = "1.7";
+    private static final String CH_EVENTS = "hq_events";
+    private static final int NOTIF_EVENT = 7301;
+    private static final int REQ_NOTIFICATIONS = 7311;
+    private static final int BRAND = 0xFF0F5C3A;
+    private static final String APP_VERSION = "1.8";
     private static final String CHROME_UA =
             "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
@@ -123,6 +127,108 @@ public class MainActivity extends Activity {
         } else request.deny();
     }
 
+    /** قناة إشعارات المقر + طلب الإذن على أندرويد 13+. */
+    private void setupNotifications() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.app.NotificationManager nm =
+                        (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                            CH_EVENTS, "إشعارات المقر", android.app.NotificationManager.IMPORTANCE_DEFAULT);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICATIONS);
+            }
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "setupNotifications", e);
+        }
+    }
+
+    private boolean notificationsAllowed() {
+        try {
+            if (Build.VERSION.SDK_INT >= 24) {
+                android.app.NotificationManager nm =
+                        (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                return nm != null && nm.areNotificationsEnabled();
+            }
+            return true;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** إشعار واحد لحدث من الصفحة. الضغط عليه كيحل التطبيق. */
+    private void postEvent(String title, String body) {
+        try {
+            if (!notificationsAllowed()) return;
+            android.app.Notification.Builder b;
+            if (Build.VERSION.SDK_INT >= 26) b = new android.app.Notification.Builder(this, CH_EVENTS);
+            else b = new android.app.Notification.Builder(this);
+            String t = (title == null || title.trim().isEmpty()) ? "المقر" : title.trim();
+            String d = body == null ? "" : body;
+            b.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                    .setContentTitle(t)
+                    .setContentText(d)
+                    .setAutoCancel(true);
+            if (Build.VERSION.SDK_INT >= 21) {
+                android.content.Intent open = new android.content.Intent(this, MainActivity.class);
+                open.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, NOTIF_EVENT, open,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                b.setContentIntent(pi);
+            }
+            if (Build.VERSION.SDK_INT >= 16) {
+                b.setStyle(new android.app.Notification.BigTextStyle().bigText(d));
+            }
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTIF_EVENT, b.build());
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "postEvent", e);
+        }
+    }
+
+    /** الجسر اللي كتستعملو الصفحة: window.TadabburNotify.notifyEvent(...) */
+    public class NotifyBridge {
+        @android.webkit.JavascriptInterface
+        public void notifyEvent(String type, String title, String body) {
+            postEvent(title, body);
+        }
+
+        @android.webkit.JavascriptInterface
+        public void notifyEvent(String type, String title, String body, String route) {
+            postEvent(title, body);
+        }
+
+        @android.webkit.JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        android.content.Intent i;
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                            i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        } else {
+                            i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                        }
+                        startActivity(i);
+                    } catch (Exception e) {
+                        android.util.Log.w(TAG, "openNotificationSettings", e);
+                    }
+                }
+            });
+        }
+    }
+
     private void setupNativeVoice() {
         if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         androidx.webkit.WebViewCompat.addWebMessageListener(web, "TadabburNative",
@@ -139,6 +245,8 @@ public class MainActivity extends Activity {
                     reply.postMessage(arabicVoiceReady ? "sequence-ready" : "sequence-unavailable");
                 } else if ("stop".equals(action) && tts != null) {
                     tts.stop();
+                } else if ("notify".equals(action)) {
+                    postEvent(value.optString("title"), value.optString("body"));
                 } else if ("speak".equals(action)) {
                     String text = value.optString("text").trim();
                     String id = value.optString("id");
@@ -222,6 +330,8 @@ public class MainActivity extends Activity {
         s.setUserAgentString(CHROME_UA);
 
         setupNativeVoice();
+        setupNotifications();
+        web.addJavascriptInterface(new NotifyBridge(), "TadabburNotify");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -324,6 +434,13 @@ public class MainActivity extends Activity {
         root.addView(splash);
 
         setContentView(root);
+        android.content.SharedPreferences appPrefs = getSharedPreferences("hq_app", MODE_PRIVATE);
+        if (!APP_VERSION.equals(appPrefs.getString("seen_version", ""))) {
+            web.clearCache(true);
+            web.clearHistory();
+            web.clearFormData();
+            appPrefs.edit().putString("seen_version", APP_VERSION).apply();
+        }
         Toast.makeText(this, "v" + APP_VERSION, Toast.LENGTH_SHORT).show();
 
         if (BuildConfig.WEB_CLIENT_ID == null || BuildConfig.WEB_CLIENT_ID.trim().isEmpty()) {
