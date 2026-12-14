@@ -901,7 +901,11 @@ export default {
             } catch { return J({ok:false,error:'storage_unavailable'},503); }
             try {
                 await e.HQ_KV.put('task:' + rec.id, JSON.stringify(rec), { expirationTtl: THREAD_TTL });
-                await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({id:rec.id,at:rec.at,agent:rec.agent,agentTitle:rec.agentTitle,title:rec.title,delivery:rec.delivery}), { expirationTtl: THREAD_TTL });
+                await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({
+                    id: rec.id, at: rec.at, agent: rec.agent, agentTitle: rec.agentTitle,
+                    title: rec.title, delivery: rec.delivery, body: String(body || '').slice(0, 6000),
+                    provider: rec.provider, ms: rec.ms, status: rec.status, model: rec.model
+                }), { expirationTtl: THREAD_TTL });
             } catch { /* The result is already durable under the assignment ID. */ }
             return J({ ok: true, task: rec });
         }
