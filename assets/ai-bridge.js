@@ -91,23 +91,88 @@
         }
     }
 
-    /* ملي يكون المدير داخل: إلا الإذن معطى من قبل، سجل بوحدو. إلا لا، سجل من أول ضغطة. */
+    /* ---------------------------------------- زر الإشعارات: حالة ظاهرة وإلغاء */
+
+    function pushState() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+        if (pushDone) return 'on';
+        if (Notification.permission === 'denied') return 'denied';
+        if (Notification.permission === 'granted') return 'ready';
+        return 'off';
+    }
+
+    var PUSH_TEXT = {
+        on: 'الإشعارات مفعّلة',
+        ready: 'الإشعارات مسموحة فالمتصفح',
+        off: 'الإشعارات ماشي مفعّلة',
+        denied: 'المتصفح رفض الإشعارات',
+        unsupported: 'هاد المتصفح ما كيدعمش الإشعارات'
+    };
+
+    async function disablePush() {
+        try {
+            var reg = await navigator.serviceWorker.getRegistration();
+            var sub = reg ? await reg.pushManager.getSubscription() : null;
+            if (sub) await sub.unsubscribe();
+        } catch (e) {}
+        pushDone = false;
+        renderPushCard(true);
+    }
+
+    function renderPushCard(force) {
+        var old = document.getElementById('hq-push');
+        if (!authed()) { if (old && old.parentNode) old.parentNode.removeChild(old); return; }
+        var st = pushState();
+        var label = PUSH_TEXT[st] || PUSH_TEXT.off;
+        var btn = '';
+        if (st === 'on') btn = '<button type="button" data-push="off">إلغاء</button>';
+        else if (st === 'off' || st === 'ready') btn = '<button type="button" data-push="on">فعّل الإشعارات</button>';
+        else if (st === 'denied') btn = '<button type="button" data-push="hint">كيفاش؟</button>';
+        var html = '<span data-push-state="' + st + '">' + label + '</span>' + btn;
+        if (!old) {
+            var d = document.createElement('div');
+            d.id = 'hq-push';
+            d.style.cssText = 'position:fixed;inset-inline:8px;bottom:64px;z-index:9997;display:flex;gap:8px;align-items:center;justify-content:space-between;' +
+                'background:#fff;border:1px solid #d7e3dc;border-radius:12px;box-shadow:0 6px 18px rgba(11,92,58,.14);' +
+                'padding:8px 12px;font:14px/1.5 system-ui,sans-serif;color:#1d2b25;direction:rtl';
+            d.addEventListener('click', function (ev) {
+                var b = ev.target.closest('[data-push]');
+                if (!b) return;
+                var act = b.getAttribute('data-push');
+                if (act === 'hint') {
+                    alert('من إعدادات الموقع فالمتصفح: الإشعارات ← سمح. من بعد عاود حلّ الصفحة.');
+                    return;
+                }
+                b.disabled = true;
+                if (act === 'on') ensurePush().then(function () { renderPushCard(true); });
+                else disablePush();
+            });
+            document.body.appendChild(d);
+            old = d;
+        }
+        if (force || old.getAttribute('data-hq-state') !== st) {
+            old.innerHTML = html;
+            old.setAttribute('data-hq-state', st);
+        }
+    }
+
+    /* ملي يكون المدير داخل: إلا الإذن معطى من قبل، سجل بوحدو، والزر كيبان فكل حال. */
     function armPush() {
         var tries = 0;
         var iv = setInterval(function () {
             tries++;
-            if (!authed()) { if (tries > 30) clearInterval(iv); return; }
-            clearInterval(iv);
-            if (Notification && Notification.permission === 'granted') ensurePush();
-            else document.addEventListener('click', function once() {
-                document.removeEventListener('click', once);
-                ensurePush();
-            }, { once: true });
+            if (!authed()) {
+                if (tries > 120) clearInterval(iv);
+                return;
+            }
+            renderPushCard();
+            if (tries === 2 && Notification && Notification.permission === 'granted') ensurePush().then(function () { renderPushCard(true); });
+            if (tries > 20) clearInterval(iv);
         }, 1000);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armPush);
     else armPush();
-    window.HQPush = { enable: ensurePush };
+    window.HQPush = { enable: ensurePush, disable: disablePush, state: pushState, refresh: renderPushCard };
 
     /* البوابة: ما كيترسم حتى شي حاجة حتى يكون المدير داخل (app.js كيزيد hq-authed). */
     function authed() {
