@@ -126,15 +126,16 @@
         var label = PUSH_TEXT[st] || PUSH_TEXT.off;
         var btn = '';
         if (st === 'on') btn = '<button type="button" data-push="off">إلغاء</button>';
-        else if (st === 'off' || st === 'ready') btn = '<button type="button" data-push="on">فعّل الإشعارات</button>';
+        else if (st === 'off' || st === 'ready') btn = '<button type="button" data-push="on">فعّل</button>';
         else if (st === 'denied') btn = '<button type="button" data-push="hint">كيفاش؟</button>';
         var html = '<span data-push-state="' + st + '">' + label + '</span>' + btn;
         if (!old) {
             var d = document.createElement('div');
             d.id = 'hq-push';
-            d.style.cssText = 'position:fixed;inset-inline:8px;bottom:64px;z-index:9997;display:flex;gap:8px;align-items:center;justify-content:space-between;' +
-                'background:#fff;border:1px solid #d7e3dc;border-radius:12px;box-shadow:0 6px 18px rgba(11,92,58,.14);' +
-                'padding:8px 12px;font:14px/1.5 system-ui,sans-serif;color:#1d2b25;direction:rtl';
+            d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:118px;z-index:9997;display:flex;gap:10px;align-items:center;' +
+                'max-width:calc(100% - 24px);white-space:nowrap;' +
+                'background:#fff;border:1px solid #d7e3dc;border-radius:999px;box-shadow:0 6px 18px rgba(11,92,58,.14);' +
+                'padding:6px 12px;font:13px/1.5 system-ui,sans-serif;color:#1d2b25;direction:rtl';
             d.addEventListener('click', function (ev) {
                 var b = ev.target.closest('[data-push]');
                 if (!b) return;
