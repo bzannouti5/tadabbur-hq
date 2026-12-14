@@ -98,6 +98,7 @@ function sections(t) {
 const PROVIDERS = [
     {
         id: 'cloudflare',
+        model: (e) => e.MODEL || M,
         has: (e) => !!e.AI,
         run: async (e, sys, usr, maxTokens) => {
             const o = await e.AI.run(e.MODEL || M, {
@@ -109,12 +110,13 @@ const PROVIDERS = [
     },
     {
         id: 'groq',
+        model: (e) => e.GROQ_MODEL || 'openai/gpt-oss-20b',
         has: (e) => !!e.GROQ_API_KEY,
         run: async (e, sys, usr, maxTokens) => {
             const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.GROQ_API_KEY },
-                body: JSON.stringify({ model: e.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.35, max_tokens: maxTokens || 900,
+                body: JSON.stringify({ model: e.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.3, max_tokens: maxTokens || 900,
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
             });
             if (!r.ok) throw Error('groq_' + r.status);
@@ -123,13 +125,30 @@ const PROVIDERS = [
         }
     },
     {
+        id: 'groq_ar',
+        model: () => 'allam-2-7b',
+        has: (e) => !!e.GROQ_API_KEY,
+        run: async (e, sys, usr, maxTokens) => {
+            const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.GROQ_API_KEY },
+                body: JSON.stringify({ model: 'allam-2-7b', temperature: 0.3, max_tokens: maxTokens || 900,
+                    messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
+            });
+            if (!r.ok) throw Error('groq_ar_' + r.status);
+            const j = await r.json();
+            return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        }
+    },
+    {
         id: 'gemini',
+        model: (e) => e.GEMINI_MODEL || 'gemini-2.0-flash',
         has: (e) => !!e.GEMINI_API_KEY,
         run: async (e, sys, usr, maxTokens) => {
             const model = e.GEMINI_MODEL || 'gemini-2.0-flash';
             const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + e.GEMINI_API_KEY, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: usr }] }], generationConfig: { temperature: 0.35, maxOutputTokens: maxTokens || 900 } })
+                body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: usr }] }], generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens || 900 } })
             });
             if (!r.ok) throw Error('gemini_' + r.status);
             const j = await r.json();
@@ -139,12 +158,13 @@ const PROVIDERS = [
     },
     {
         id: 'openrouter',
+        model: (e) => e.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free',
         has: (e) => !!e.OPENROUTER_API_KEY,
         run: async (e, sys, usr, maxTokens) => {
             const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.OPENROUTER_API_KEY, 'x-title': 'tadabbur-hq' },
-                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'liquid/lfm-3-1.7b:free', temperature: 0.35, max_tokens: maxTokens || 900,
+                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free', temperature: 0.3, max_tokens: maxTokens || 900,
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
             });
             if (!r.ok) throw Error('openrouter_' + r.status);
@@ -153,6 +173,36 @@ const PROVIDERS = [
         }
     }
 ];
+
+/* حروف صينية/يابانية/كورية: علامة على موديل ضعيف كيخلط اللغات */
+const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+
+/* شحال من نقطة طلب المستعمل؟ (أرقام ولا كلمات عربية) */
+function requiredCount(usr) {
+    const s = String(usr || '');
+    if (!/نقط|نقاط|أسطر|اسطر/.test(s)) return 0;
+    const d = s.match(/([0-9]+|[\u0660-\u0669]+)/);
+    if (d) {
+        const v = parseInt(String(d[1]).replace(/[\u0660-\u0669]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))), 10);
+        if (v >= 2 && v <= 20) return v;
+    }
+    const words = [['عشر', 10], ['تسع', 9], ['ثماني', 8], ['سبع', 7], ['ست', 6], ['خمس', 5], ['أربع', 4], ['اربع', 4], ['ثلاث', 3], ['اثنين', 2], ['نقطتين', 2], ['نقطتان', 2]];
+    for (const w of words) if (s.indexOf(w[0]) >= 0) return w[1];
+    return 0;
+}
+
+/* واش الجواب صالح؟ كيرجع سبب الرفض ولا '' */
+function badAnswer(text, usr) {
+    const t = String(text || '');
+    if (!t.trim()) return 'empty';
+    if (CJK.test(t)) return 'non_arabic_script';
+    const n = requiredCount(usr);
+    if (n) {
+        const lines = t.split(/\n+/).map((x) => x.trim()).filter((x) => x.length > 12);
+        if (lines.length < n) return 'shape_' + lines.length + '_of_' + n;
+    }
+    return '';
+}
 
 function humanReason(tried) {
     const t = Array.isArray(tried) ? tried : [];
@@ -174,12 +224,14 @@ async function aiComplete(e, sys, usr, maxTokens, opts) {
     for (const p of order) {
         if (!p.has(e)) continue;
         const t0 = Date.now();
+        const model = p.model ? p.model(e) : '';
         try {
             const text = await p.run(e, sys, usr, maxTokens);
-            if (text && String(text).trim()) return { text: String(text).trim(), provider: p.id, ms: Date.now() - t0, tried };
-            tried.push({ provider: p.id, error: 'empty' });
+            const bad = badAnswer(text, usr);
+            if (bad) { tried.push({ provider: p.id, model: model, error: bad }); continue; }
+            return { text: String(text).trim(), provider: p.id, model: model, ms: Date.now() - t0, tried };
         } catch (x) {
-            tried.push({ provider: p.id, error: String((x && x.message) || x).slice(0, 120) });
+            tried.push({ provider: p.id, model: model, error: String((x && x.message) || x).slice(0, 120) });
         }
     }
     const err = Error('all_providers_failed');
@@ -187,10 +239,20 @@ async function aiComplete(e, sys, usr, maxTokens, opts) {
     throw err;
 }
 
+const STRICT_AR = [
+    '',
+    '',
+    'قواعد إلزامية ما تتجاوزهاش:',
+    '1. جاوب بالعربية الفصحى فقط.',
+    '2. التزم بالشكل المطلوب حرفياً: نفس عدد النقط وعدد الأسطر المطلوب.',
+    '3. ممنوع أي حرف غير عربي أو لاتيني داخل الكلمات، وممنوع الشرح الزايد.',
+    '4. كل نقطة فسطر بوحدها، بلا مقدمات ولا خاتمة.'
+].join('\n');
+
 async function runAgent(env, agentId, g, userMsg) {
     const t0 = Date.now();
-    const out = await aiComplete(env, g.prompt, userMsg);
-    return { raw: out.text, ms: Date.now() - t0, provider: out.provider, tried: out.tried };
+    const out = await aiComplete(env, String(g.prompt || '') + STRICT_AR, userMsg);
+    return { raw: out.text, ms: Date.now() - t0, provider: out.provider, model: out.model, tried: out.tried };
 }
 
 /* وكيل التوظيف: كيقرا صفحات رسمية، كيستخرج مرشحين، وكيسجلهم في KV. */
@@ -849,7 +911,7 @@ export default {
             const opts = { prefer: typeof b.prefer==='string'?b.prefer:'', skip: Array.isArray(b.skip)?b.skip:[] };
             try {
                 const out = await aiComplete(e, String(b.system||''), b.prompt, cap, opts);
-                return J({ok:true, text: out.text, provider: out.provider, ms: out.ms, tried: out.tried});
+                return J({ok:true, text: out.text, provider: out.provider, model: out.model, ms: out.ms, tried: out.tried});
             } catch (x) {
                 return J({ok:false, error:'all_providers_failed', tried:(x&&x.tried)||[]},502);
             }
@@ -890,7 +952,7 @@ export default {
                     await e.HQ_KV.put('log:' + fat + ':' + fid, JSON.stringify({
                         id: fid, at: fat, agent: b.agent, agentTitle: g.title, title: b.title,
                         status: 'failed', reason: reason, delivery: reason, tried: tried,
-                        provider: tried.length ? tried[tried.length - 1].provider : '', ms: 0
+                        provider: tried.length ? tried[tried.length - 1].provider : '', model: tried.length ? (tried[tried.length - 1].model || '') : '', ms: 0
                     }), { expirationTtl: THREAD_TTL });
                 } catch { /* السجل ماشي حرج */ }
                 return J({ ok: false, error: 'ai_failed', reason: reason, tried: tried }, 502);
@@ -913,7 +975,7 @@ export default {
                 body,
                 notes: (q && Array.isArray(q.notes)) ? q.notes : [],
                 parsed: !!q,
-                model: e.MODEL || M,
+                model: out.model || (e.MODEL || M),
                 provider: out.provider || 'cloudflare',
                 ms: out.ms
             };
