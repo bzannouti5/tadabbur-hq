@@ -144,7 +144,7 @@ const PROVIDERS = [
             const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.OPENROUTER_API_KEY, 'x-title': 'tadabbur-hq' },
-                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.35, max_tokens: maxTokens || 900,
+                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'liquid/lfm-3-1.7b:free', temperature: 0.35, max_tokens: maxTokens || 900,
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
             });
             if (!r.ok) throw Error('openrouter_' + r.status);
