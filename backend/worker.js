@@ -102,7 +102,7 @@ const PROVIDERS = [
         run: async (e, sys, usr) => {
             const o = await e.AI.run(e.MODEL || M, {
                 messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }],
-                max_tokens: 900, temperature: 0.35
+                max_tokens: maxTokens || 900, temperature: 0.35
             });
             return rawText(o);
         }
@@ -114,7 +114,7 @@ const PROVIDERS = [
             const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.GROQ_API_KEY },
-                body: JSON.stringify({ model: e.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.35, max_tokens: 900,
+                body: JSON.stringify({ model: e.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.35, max_tokens: maxTokens || 900,
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
             });
             if (!r.ok) throw Error('groq_' + r.status);
@@ -129,7 +129,7 @@ const PROVIDERS = [
             const model = e.GEMINI_MODEL || 'gemini-2.0-flash';
             const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + e.GEMINI_API_KEY, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: usr }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 900 } })
+                body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: usr }] }], generationConfig: { temperature: 0.35, maxOutputTokens: maxTokens || 900 } })
             });
             if (!r.ok) throw Error('gemini_' + r.status);
             const j = await r.json();
@@ -144,7 +144,7 @@ const PROVIDERS = [
             const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.OPENROUTER_API_KEY, 'x-title': 'tadabbur-hq' },
-                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.35, max_tokens: 900,
+                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.35, max_tokens: maxTokens || 900,
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
             });
             if (!r.ok) throw Error('openrouter_' + r.status);
@@ -154,13 +154,13 @@ const PROVIDERS = [
     }
 ];
 
-async function aiComplete(e, sys, usr) {
+async function aiComplete(e, sys, usr, maxTokens) {
     const tried = [];
     for (const p of PROVIDERS) {
         if (!p.has(e)) continue;
         const t0 = Date.now();
         try {
-            const text = await p.run(e, sys, usr);
+            const text = await p.run(e, sys, usr, maxTokens);
             if (text && String(text).trim()) return { text: String(text).trim(), provider: p.id, ms: Date.now() - t0, tried };
             tried.push({ provider: p.id, error: 'empty' });
         } catch (x) {
@@ -801,7 +801,8 @@ export default {
     async fetch(r, e) {
         if (r.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
         const u = new URL(r.url);
-        const publicRoute = r.method==='GET' && ['/', '/health', '/vapid-public'].includes(u.pathname);
+        const publicRoute = (r.method==='GET' && ['/', '/health', '/vapid-public'].includes(u.pathname))
+            || (r.method==='POST' && u.pathname==='/model');
         let uid;
         if (!publicRoute) {
             try { uid=await director(r, e); }
@@ -823,6 +824,19 @@ export default {
 
         if (r.method === 'GET' && u.pathname === '/whoami') {
             return J({ ok: true, allowed: true, email: String(uid).slice(0, 200) });
+        }
+
+        if (r.method === 'POST' && u.pathname === '/model') {
+            const b = await r.json().catch(()=>null);
+            if (!b || typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 30000
+                || (b.system && String(b.system).length > 6000)) return J({ok:false,error:'bad_prompt'},400);
+            const cap = Math.min(Math.max(parseInt(b.max_tokens||900,10)||900,64),4000);
+            try {
+                const out = await aiComplete(e, String(b.system||''), b.prompt, cap);
+                return J({ok:true, text: out.text, provider: out.provider, ms: out.ms, tried: out.tried});
+            } catch (x) {
+                return J({ok:false, error:'all_providers_failed', tried:(x&&x.tried)||[]},502);
+            }
         }
 
         if (u.pathname === '/health' || u.pathname === '/') {
