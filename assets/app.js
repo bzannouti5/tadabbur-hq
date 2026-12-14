@@ -1069,7 +1069,7 @@
             '<p class="gatesub">' + (verify
                 ? 'وصلاتك رسالة من Firebase فيها رابط التفعيل. فعّل الحساب ومن بعد عاود الدخول.'
                 : 'المقر الإداري الافتراضي ماشي مفتوح للعموم. إلا كنت صاحب المنصة، سجّل بحسابك من المنصة.') + '</p>' +
-            '<a class="gbtn" style="display:inline-block;text-decoration:none" href="' + PLATFORM_URL + '">رجوع للمنصة</a>' +
+            '<a class="gbtn" style="display:inline-block;text-decoration:none;color:#0b5c3a;font-weight:700;border:1px solid #0b5c3a" href="' + PLATFORM_URL + '">رجوع للمنصة</a>' +
             (verify ? '' : '<button type="button" class="glink" data-act="signout">دخول بحساب آخر</button>') +
             '</div></div>';
     }
