@@ -154,9 +154,16 @@ const PROVIDERS = [
     }
 ];
 
-async function aiComplete(e, sys, usr, maxTokens) {
+async function aiComplete(e, sys, usr, maxTokens, opts) {
     const tried = [];
-    for (const p of PROVIDERS) {
+    const o = opts || {};
+    const skip = Array.isArray(o.skip) ? o.skip.map(String) : [];
+    let order = PROVIDERS.filter((p) => !skip.includes(p.id));
+    if (o.prefer) {
+        const pref = order.filter((p) => p.id === String(o.prefer));
+        order = pref.concat(order.filter((p) => p.id !== String(o.prefer)));
+    }
+    for (const p of order) {
         if (!p.has(e)) continue;
         const t0 = Date.now();
         try {
@@ -831,8 +838,9 @@ export default {
             if (!b || typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 30000
                 || (b.system && String(b.system).length > 6000)) return J({ok:false,error:'bad_prompt'},400);
             const cap = Math.min(Math.max(parseInt(b.max_tokens||900,10)||900,64),4000);
+            const opts = { prefer: typeof b.prefer==='string'?b.prefer:'', skip: Array.isArray(b.skip)?b.skip:[] };
             try {
-                const out = await aiComplete(e, String(b.system||''), b.prompt, cap);
+                const out = await aiComplete(e, String(b.system||''), b.prompt, cap, opts);
                 return J({ok:true, text: out.text, provider: out.provider, ms: out.ms, tried: out.tried});
             } catch (x) {
                 return J({ok:false, error:'all_providers_failed', tried:(x&&x.tried)||[]},502);
