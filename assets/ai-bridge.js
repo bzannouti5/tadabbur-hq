@@ -123,6 +123,12 @@
 
     function notifyUser(title, body, route) {
         try {
+            if (window.TadabburNotify && typeof TadabburNotify.notifyEvent === 'function') {
+                TadabburNotify.notifyEvent('task', title, body, route || '#/log');
+                return;
+            }
+        } catch (e) {}
+        try {
             if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') {
                 TadabburNative.postMessage(JSON.stringify({ action: 'notify', title: title, body: body, route: route || '#/log' }));
                 return;
