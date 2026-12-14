@@ -92,14 +92,90 @@ function sections(t) {
     return null;
 }
 
+/* ============ طبقة المزوّدين: واحد كيخدم، والباقي احتياط ============
+   الترتيب: Cloudflare Workers AI → Groq → Gemini → OpenRouter.
+   أي مزود رجع 429 ولا فشل، كيدوز للي من بعدو، وكل شي كيتسجل فـtried. */
+const PROVIDERS = [
+    {
+        id: 'cloudflare',
+        has: (e) => !!e.AI,
+        run: async (e, sys, usr) => {
+            const o = await e.AI.run(e.MODEL || M, {
+                messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }],
+                max_tokens: 900, temperature: 0.35
+            });
+            return rawText(o);
+        }
+    },
+    {
+        id: 'groq',
+        has: (e) => !!e.GROQ_API_KEY,
+        run: async (e, sys, usr) => {
+            const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.GROQ_API_KEY },
+                body: JSON.stringify({ model: e.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.35, max_tokens: 900,
+                    messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
+            });
+            if (!r.ok) throw Error('groq_' + r.status);
+            const j = await r.json();
+            return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        }
+    },
+    {
+        id: 'gemini',
+        has: (e) => !!e.GEMINI_API_KEY,
+        run: async (e, sys, usr) => {
+            const model = e.GEMINI_MODEL || 'gemini-2.0-flash';
+            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + e.GEMINI_API_KEY, {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: usr }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 900 } })
+            });
+            if (!r.ok) throw Error('gemini_' + r.status);
+            const j = await r.json();
+            const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+            return Array.isArray(parts) ? parts.map((p) => p.text || '').join('') : '';
+        }
+    },
+    {
+        id: 'openrouter',
+        has: (e) => !!e.OPENROUTER_API_KEY,
+        run: async (e, sys, usr) => {
+            const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.OPENROUTER_API_KEY, 'x-title': 'tadabbur-hq' },
+                body: JSON.stringify({ model: e.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.35, max_tokens: 900,
+                    messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] })
+            });
+            if (!r.ok) throw Error('openrouter_' + r.status);
+            const j = await r.json();
+            return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        }
+    }
+];
+
+async function aiComplete(e, sys, usr) {
+    const tried = [];
+    for (const p of PROVIDERS) {
+        if (!p.has(e)) continue;
+        const t0 = Date.now();
+        try {
+            const text = await p.run(e, sys, usr);
+            if (text && String(text).trim()) return { text: String(text).trim(), provider: p.id, ms: Date.now() - t0, tried };
+            tried.push({ provider: p.id, error: 'empty' });
+        } catch (x) {
+            tried.push({ provider: p.id, error: String((x && x.message) || x).slice(0, 120) });
+        }
+    }
+    const err = Error('all_providers_failed');
+    err.tried = tried;
+    throw err;
+}
+
 async function runAgent(env, agentId, g, userMsg) {
     const t0 = Date.now();
-    const o = await env.AI.run(env.MODEL || M, {
-        messages: [{ role: 'system', content: g.prompt }, { role: 'user', content: userMsg }],
-        max_tokens: 900,
-        temperature: 0.35
-    });
-    return { raw: rawText(o).trim(), ms: Date.now() - t0 };
+    const out = await aiComplete(env, g.prompt, userMsg);
+    return { raw: out.text, ms: Date.now() - t0, provider: out.provider, tried: out.tried };
 }
 
 /* وكيل التوظيف: كيقرا صفحات رسمية، كيستخرج مرشحين، وكيسجلهم في KV. */
@@ -750,7 +826,8 @@ export default {
         }
 
         if (u.pathname === '/health' || u.pathname === '/') {
-            return J({ ok: true, service: 'tadabbur-hq-api', model: e.MODEL || M, storage: 'kv', agents: Object.keys(A) });
+            return J({ ok: true, service: 'tadabbur-hq-api', model: e.MODEL || M, storage: 'kv', agents: Object.keys(A),
+                providers: PROVIDERS.filter((p) => p.has(e)).map((p) => p.id) });
         }
 
         if (r.method === 'POST' && u.pathname === '/task') {
@@ -794,6 +871,7 @@ export default {
                 notes: (q && Array.isArray(q.notes)) ? q.notes : [],
                 parsed: !!q,
                 model: e.MODEL || M,
+                provider: out.provider || 'cloudflare',
                 ms: out.ms
             };
             try {
@@ -916,7 +994,7 @@ export default {
                         .replace(/\s+/g, ' ')
                         .trim()
                         .slice(0, 600);
-                    if (text) replies.push({ agent: id, agentTitle: g.title, text, ms: out.ms });
+                    if (text) replies.push({ agent: id, agentTitle: g.title, text, ms: out.ms, provider: out.provider || 'cloudflare' });
                 } catch (x) {
                     replies.push({ agent: id, agentTitle: g.title, error: 'ai_failed' });
                 }
