@@ -154,6 +154,14 @@ const PROVIDERS = [
     }
 ];
 
+function humanReason(tried) {
+    const t = Array.isArray(tried) ? tried : [];
+    if (!t.length) return 'ما كاين حتى مزوّد مسجّل، ولا ما تجاوبش';
+    if (t.every((x) => /429|rate|quota|empty/i.test(String(x.error || '')))) return 'المزوّدين كاملين مشغولين دابا، عاود المحاولة من بعد شوية';
+    if (t.every((x) => /empty/i.test(String(x.error || '')))) return 'المزوّدين رجعو جواب خاوي، عاود المحاولة';
+    return 'المزوّدين ما جاوبوش، عاود المحاولة';
+}
+
 async function aiComplete(e, sys, usr, maxTokens, opts) {
     const tried = [];
     const o = opts || {};
@@ -873,7 +881,20 @@ export default {
 
             let out;
             try { out = await runAgent(e, b.agent, g, msg); }
-            catch (x) { return J({ ok: false, error: 'ai_failed', message: '' + x }, 502); }
+            catch (x) {
+                const tried = (x && x.tried) || [];
+                const reason = humanReason(tried);
+                const fat = new Date().toISOString();
+                const fid = 'f-' + crypto.randomUUID();
+                try {
+                    await e.HQ_KV.put('log:' + fat + ':' + fid, JSON.stringify({
+                        id: fid, at: fat, agent: b.agent, agentTitle: g.title, title: b.title,
+                        status: 'failed', reason: reason, delivery: reason, tried: tried,
+                        provider: tried.length ? tried[tried.length - 1].provider : '', ms: 0
+                    }), { expirationTtl: THREAD_TTL });
+                } catch { /* السجل ماشي حرج */ }
+                return J({ ok: false, error: 'ai_failed', reason: reason, tried: tried }, 502);
+            }
 
             if(!out.raw) return J({ok:false,error:'empty_delivery'},502);
             const q = sections(out.raw);

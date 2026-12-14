@@ -102,14 +102,42 @@
             var t=tidy(data.task);a.status='submitted';a.delivery={note:t.delivery,at:t.at,body:t.body,notes:t.notes||[]};
             a.ai={state:'done',id:t.id};a.history.push({at:t.at,label:'تسليم الوكيل: '+t.delivery});
             HQ.record(a.title+': سلّم الوكيل النتيجة');chip('وصل تسليم جديد من الوكيل','ok');
+            notifyUser('الوكيل ' + ((a.staffName || chosen) ? (a.staffName || chosen) : '') + ' سالا التكليف', a.title + ' — النتيجة كاملة فسجل النشاط', '#/log');
         }catch(e){
             if(!same())return;
             a.status='assigned';a.ai={state:'error'};
             HQ.record(a.title+': التنفيذ ما تأكّدش');chip('التنفيذ ما تأكّدش. افتح التكليف وعاود المحاولة.','bad');
+            notifyUser('التكليف فشل', a.title + ' — ' + failureText(e), '#/log');
         }finally{
             busy=false;
             if(authed()&&window.HQ&&window.HQ.sessionId===owner){HQ.persist();if(!document.activeElement.matches('input,textarea,select'))HQ.render();}
         }
+    }
+
+    function failureText(e) {
+        var m = String((e && e.message) || '');
+        if (m === 'login_required') return 'الجلسة سالات، عاود الدخول';
+        if (m === 'interrupted') return 'التنفيذ تقطع فوسط الطريق';
+        return 'المزوّدين ما جاوبوش، عاود المحاولة';
+    }
+
+    function notifyUser(title, body, route) {
+        try {
+            if (window.TadabburNative && typeof TadabburNative.postMessage === 'function') {
+                TadabburNative.postMessage(JSON.stringify({ action: 'notify', title: title, body: body, route: route || '#/log' }));
+                return;
+            }
+        } catch (e) {}
+        try {
+            if (window.Notification) {
+                if (Notification.permission === 'granted') {
+                    var n = new Notification(title, { body: body, tag: 'hq-task' });
+                    n.onclick = function () { try { location.hash = route || '#/log'; } catch (_) {} };
+                } else if (Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+            }
+        } catch (e) {}
     }
 
     /* ------------------------------------------------ اقتراحات وكيل التوظيف */
