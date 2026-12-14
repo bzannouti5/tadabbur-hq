@@ -1059,6 +1059,20 @@
         );
     }
 
+    /* الفضاء خاص بصاحب المنصة: ما كيبان والو غير هاد الشاشة */
+    var PLATFORM_URL = 'https://tadabbur-platform.firebaseapp.com/';
+    function blockedHTML() {
+        var verify = AUTH.denyWhy === 'verify';
+        return '<div class="gate"><div class="gatecard">' +
+            '<img class="gatelogo" src="assets/logo.webp" alt="شعار منصة تَدَبُّر">' +
+            '<h1 class="gatetitle">' + (verify ? 'فعّل حسابك أولاً' : 'هاد الفضاء خاص بصاحب المنصة') + '</h1>' +
+            '<p class="gatesub">' + (verify
+                ? 'وصلاتك رسالة من Firebase فيها رابط التفعيل. فعّل الحساب ومن بعد عاود الدخول.'
+                : 'المقر الإداري الافتراضي ماشي مفتوح للعموم. إلا كنت صاحب المنصة، سجّل بحسابك من المنصة.') + '</p>' +
+            '<a class="gbtn" style="display:inline-block;text-decoration:none" href="' + PLATFORM_URL + '">رجوع للمنصة</a>' +
+            '</div></div>';
+    }
+
     function gateMsg(text, ok) {
         var el = document.getElementById('gate-err');
         if (!el) return;
@@ -1288,13 +1302,11 @@
 
     function render() {
         var app = document.getElementById('app');
+        /* ما كاين والو قبل ما يتأكد الحساب: لا شاشة، لا قائمة، لا زر */
+        if (AUTH.denied || AUTH.serverOk === false) { app.innerHTML = blockedHTML(); return; }
         if (!AUTH.ready) { app.innerHTML = gateHTML('<p class="gatenote">كنشوفو الحساب…</p>'); return; }
         if (!AUTH.user) { app.innerHTML = loginHTML(); return; }
-        if (!allowed(AUTH.user)) {
-            app.innerHTML = gateHTML('<p class="gatenote">هاد الحساب ما عندوش صلاحية الدخول للمقر.</p>' +
-                '<button type="button" class="gbtn" data-act="signout">تسجيل الخروج</button>');
-            return;
-        }
+        if (!allowed(AUTH.user)) { app.innerHTML = blockedHTML(); return; }
         var c = counts();
         var view = state.view;
         var body = view === 'tasks' ? tasksHTML() : view === 'board' ? boardHTML() : view === 'log' ? logHTML() : view === 'meeting' ? meetingHTML() : homeHTML();
