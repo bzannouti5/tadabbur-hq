@@ -99,7 +99,7 @@ const PROVIDERS = [
     {
         id: 'cloudflare',
         has: (e) => !!e.AI,
-        run: async (e, sys, usr) => {
+        run: async (e, sys, usr, maxTokens) => {
             const o = await e.AI.run(e.MODEL || M, {
                 messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }],
                 max_tokens: maxTokens || 900, temperature: 0.35
@@ -110,7 +110,7 @@ const PROVIDERS = [
     {
         id: 'groq',
         has: (e) => !!e.GROQ_API_KEY,
-        run: async (e, sys, usr) => {
+        run: async (e, sys, usr, maxTokens) => {
             const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.GROQ_API_KEY },
@@ -125,7 +125,7 @@ const PROVIDERS = [
     {
         id: 'gemini',
         has: (e) => !!e.GEMINI_API_KEY,
-        run: async (e, sys, usr) => {
+        run: async (e, sys, usr, maxTokens) => {
             const model = e.GEMINI_MODEL || 'gemini-2.0-flash';
             const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + e.GEMINI_API_KEY, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
@@ -140,7 +140,7 @@ const PROVIDERS = [
     {
         id: 'openrouter',
         has: (e) => !!e.OPENROUTER_API_KEY,
-        run: async (e, sys, usr) => {
+        run: async (e, sys, usr, maxTokens) => {
             const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', authorization: 'Bearer ' + e.OPENROUTER_API_KEY, 'x-title': 'tadabbur-hq' },
