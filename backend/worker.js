@@ -176,6 +176,8 @@ const PROVIDERS = [
 
 /* حروف صينية/يابانية/كورية: علامة على موديل ضعيف كيخلط اللغات */
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+/* حروف لاتينية وسط العربية: علامة على موديل كيخلط اللغات */
+const LATIN = /[A-Za-z\u00c0-\u024f]/;
 
 /* شحال من نقطة طلب المستعمل؟ (أرقام ولا كلمات عربية) */
 function requiredCount(usr) {
@@ -223,6 +225,7 @@ function badAnswer(text, usr) {
     const t = String(text || '');
     if (!t.trim()) return 'empty';
     if (CJK.test(t)) return 'non_arabic_script';
+    if (LATIN.test(t)) return 'latin_script';
     const n = requiredCount(usr);
     if (n) {
         const lines = t.split(/\n+/).map((x) => x.trim()).filter((x) => x.length > 12);
@@ -277,6 +280,7 @@ const STRICT_AR = [
     '3. ممنوع أي حرف غير عربي أو لاتيني داخل الكلمات، وممنوع الشرح الزايد.',
     '4. كل نقطة فسطر بوحدها، بلا مقدمات ولا خاتمة.',
     '5. ما تعاودش نفس الجملة فجوج نقط. كل نقطة خاصها فكرة جديدة من النص.',
+    '5ب. ممنوع أي كلمة بلغة أخرى (فرنسية، إنجليزية، صينية...). عربية خالصة.',
     '6. إلا ما كانش عندك نص الدرس، قولها صريحة فالسطر الأول: «ما عندي نص الدرس، هاد التلخيص عام».'
 ].join('\n');
 
