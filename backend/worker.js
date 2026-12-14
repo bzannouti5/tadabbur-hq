@@ -191,6 +191,16 @@ function requiredCount(usr) {
     return 0;
 }
 
+/* كتحيد المقدمة والخاتمة الزايدة اللي كيزيدوها الموديلات */
+function stripFluff(text) {
+    let t = String(text || '');
+    const lines = t.split('\n');
+    const intro = /^\s*(بالطبع|بالتأكيد|إليك|اليك|سأقدم|ساقدم|هذه|هذا|ملخص|فيما يلي|أدناه)/;
+    while (lines.length && intro.test(lines[0])) lines.shift();
+    while (lines.length && /^\s*(أتمنى|اتمنى|هل تريد|إذا كان|اذا كان|أرجو|اترك تعليق)/.test(lines[lines.length - 1])) lines.pop();
+    return lines.join('\n').trim();
+}
+
 /* واش الجواب صالح؟ كيرجع سبب الرفض ولا '' */
 function badAnswer(text, usr) {
     const t = String(text || '');
@@ -226,7 +236,7 @@ async function aiComplete(e, sys, usr, maxTokens, opts) {
         const t0 = Date.now();
         const model = p.model ? p.model(e) : '';
         try {
-            const text = await p.run(e, sys, usr, maxTokens);
+            const text = stripFluff(await p.run(e, sys, usr, maxTokens));
             const bad = badAnswer(text, usr);
             if (bad) { tried.push({ provider: p.id, model: model, error: bad }); continue; }
             return { text: String(text).trim(), provider: p.id, model: model, ms: Date.now() - t0, tried };
