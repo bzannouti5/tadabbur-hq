@@ -926,7 +926,24 @@ export default {
             try { return await chatRoute(r,e,uid,A); }
             catch { return J({ok:false,error:'chat_unavailable'},503); }
         }
-        if(u.pathname==='/subscribe'||u.pathname==='/push-test')return J({ok:false,error:'push_disabled'},410);
+        if (r.method === 'POST' && u.pathname === '/subscribe') {
+            const b = await r.json().catch(()=>null);
+            if (!b || typeof b.endpoint !== 'string' || !/^https:\/\//.test(b.endpoint)
+                || !b.keys || typeof b.keys.p256dh !== 'string' || typeof b.keys.auth !== 'string'
+                || b.endpoint.length > 800) return J({ok:false,error:'bad_subscription'},400);
+            const id = (typeof b.id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(b.id)) ? b.id : 's-' + crypto.randomUUID();
+            const rec = { id, endpoint: b.endpoint, keys: { p256dh: b.keys.p256dh, auth: b.keys.auth }, at: new Date().toISOString(), uid: String(uid).slice(0, 200) };
+            try { await e.HQ_KV.put('sub:' + id, JSON.stringify(rec)); }
+            catch { return J({ok:false,error:'storage_unavailable'},503); }
+            let count = 1;
+            try { count = (await e.HQ_KV.list({ prefix: 'sub:', limit: 1000 })).keys.length; } catch {}
+            return J({ ok: true, id, count });
+        }
+        if (r.method === 'POST' && u.pathname === '/push-test') {
+            const out = await pushAll(e, { title: 'مقر تَدَبُّر', body: 'إشعار تجريبي — الإشعارات خدامة', url: './#/log', tag: 'hq-test' });
+            return J({ ok: out.some((x) => x && x.ok), results: out });
+        }
+        if (u.pathname === '/subscribe' || u.pathname === '/push-test') return J({ok:false,error:'method_not_allowed'},405);
         if (r.method==='GET' && u.pathname==='/assignment') {
             const id=u.searchParams.get('id')||'';
             if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))return J({ok:false,error:'bad_id'},400);
@@ -1021,6 +1038,14 @@ export default {
             try {
                 await e.HQ_KV.put(storageKey,JSON.stringify(rec),{expirationTtl:THREAD_TTL});
             } catch { return J({ok:false,error:'storage_unavailable'},503); }
+            try {
+                await pushAll(e, {
+                    title: 'الوكيل ' + (g.title || b.agent) + ' سالا التكليف',
+                    body: b.title + ' — النتيجة واصلة فسجل النشاط',
+                    url: './#/log',
+                    tag: 'task-' + rec.id
+                });
+            } catch { /* الإشعار ماشي حرج */ }
             try {
                 await e.HQ_KV.put('task:' + rec.id, JSON.stringify(rec), { expirationTtl: THREAD_TTL });
                 await e.HQ_KV.put('log:' + rec.at + ':' + rec.id, JSON.stringify({

@@ -46,6 +46,69 @@
 
     function stamp() { return new Date().toISOString(); }
 
+    /* ------------------------------------------------ إشعارات Web Push */
+
+    var pushBusy = false, pushDone = false;
+
+    function b64ToU8(base64) {
+        var pad = '='.repeat((4 - (base64.length % 4)) % 4);
+        var raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+        var out = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        return out;
+    }
+
+    async function ensurePush() {
+        if (pushBusy || pushDone) return pushDone;
+        if (!authed()) return false;
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return false;
+        pushBusy = true;
+        try {
+            var perm = Notification.permission;
+            if (perm === 'default') perm = await Notification.requestPermission();
+            if (perm !== 'granted') return false;
+            var reg = await navigator.serviceWorker.register('./sw.js');
+            await navigator.serviceWorker.ready;
+            var pk = await fetch(API + '/vapid-public').then(function (r) { return r.json(); });
+            if (!pk || !pk.publicKey) return false;
+            var sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(pk.publicKey) });
+            }
+            var j = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: { p256dh: '', auth: '' } };
+            var r2 = await hqFetch(API + '/subscribe', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ endpoint: j.endpoint, keys: j.keys || {} })
+            });
+            var d2 = await r2.json().catch(function () { return null; });
+            pushDone = !!(r2.ok && d2 && d2.ok);
+            return pushDone;
+        } catch (e) {
+            return false;
+        } finally {
+            pushBusy = false;
+        }
+    }
+
+    /* ملي يكون المدير داخل: إلا الإذن معطى من قبل، سجل بوحدو. إلا لا، سجل من أول ضغطة. */
+    function armPush() {
+        var tries = 0;
+        var iv = setInterval(function () {
+            tries++;
+            if (!authed()) { if (tries > 30) clearInterval(iv); return; }
+            clearInterval(iv);
+            if (Notification && Notification.permission === 'granted') ensurePush();
+            else document.addEventListener('click', function once() {
+                document.removeEventListener('click', once);
+                ensurePush();
+            }, { once: true });
+        }, 1000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armPush);
+    else armPush();
+    window.HQPush = { enable: ensurePush };
+
     /* البوابة: ما كيترسم حتى شي حاجة حتى يكون المدير داخل (app.js كيزيد hq-authed). */
     function authed() {
         return !!(document.documentElement && document.documentElement.classList &&

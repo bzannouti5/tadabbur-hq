@@ -1,6 +1,6 @@
 /* مقر تَدَبُّر الافتراضي — عامل خدمة: تخزين محلي كامل، والموقع كله ملفات ثابتة.
    الاستراتيجية: الشبكة أولاً (باش أي تحديث يبان فالحين)، والكاش بديل ملي ما كاينش الإنترنت. */
-var CACHE = 'tadabbur-hq-v8';
+var CACHE = 'tadabbur-hq-v9';
 var ASSETS = [
     './',
     './index.html',
@@ -51,6 +51,36 @@ self.addEventListener('fetch', function (e) {
                 if (hit) return hit;
                 return req.mode === 'navigate' ? caches.match('./index.html') : Response.error();
             });
+        })
+    );
+});
+
+/* ---------- Web Push: الإشعارات اللي كتوصل حتى والتطبيق مسدود ---------- */
+self.addEventListener('push', function (e) {
+    var d = {};
+    try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: (e.data && e.data.text && e.data.text()) || '' }; }
+    var title = d.title || 'مقر تَدَبُّر';
+    var opts = {
+        body: d.body || 'كاين نشاط جديد',
+        icon: './assets/icon-192.png',
+        badge: './assets/icon-192.png',
+        tag: d.tag || 'hq',
+        data: { url: d.url || './#/log' },
+        dir: 'rtl',
+        lang: 'ar'
+    };
+    e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', function (e) {
+    e.notification.close();
+    var target = (e.notification.data && e.notification.data.url) || './#/log';
+    e.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+            for (var i = 0; i < list.length; i++) {
+                if ('focus' in list[i]) { try { list[i].navigate(target); } catch (err) {} return list[i].focus(); }
+            }
+            if (self.clients.openWindow) return self.clients.openWindow(target);
         })
     );
 });
