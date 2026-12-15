@@ -221,9 +221,12 @@ function repeatCheck(text) {
 }
 
 /* واش الجواب صالح؟ كيرجع سبب الرفض ولا '' */
-function badAnswer(text, usr) {
+function badAnswer(text, usr, allowLatin) {
     const t = String(text || '');
     if (!t.trim()) return 'empty';
+    /* مهام HTML (تحويل وثيقة إلى قالب المنصة) لازمها وسوم لاتينية، فالحاجز كيتخطى
+       غير إلا كان الطلب معلّم format:"html". باقي الطلبات ما تبدلش فيها والو. */
+    if (allowLatin) return '';
     if (CJK.test(t)) return 'non_arabic_script';
     if (LATIN.test(t)) return 'latin_script';
     const n = requiredCount(usr);
@@ -257,7 +260,7 @@ async function aiComplete(e, sys, usr, maxTokens, opts) {
         const model = p.model ? p.model(e) : '';
         try {
             const text = stripFluff(await p.run(e, sys, usr, maxTokens));
-            const bad = badAnswer(text, usr);
+            const bad = badAnswer(text, usr, o.allowLatin);
             if (bad) { tried.push({ provider: p.id, model: model, error: bad }); continue; }
             const rep = repeatCheck(text);
             if (rep) tried.push({ provider: p.id, model: model, error: 'repeat:' + rep });
@@ -960,7 +963,7 @@ export default {
             if (!b || typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 30000
                 || (b.system && String(b.system).length > 6000)) return J({ok:false,error:'bad_prompt'},400);
             const cap = Math.min(Math.max(parseInt(b.max_tokens||900,10)||900,64),4000);
-            const opts = { prefer: typeof b.prefer==='string'?b.prefer:'', skip: Array.isArray(b.skip)?b.skip:[] };
+            const opts = { prefer: typeof b.prefer==='string'?b.prefer:'', skip: Array.isArray(b.skip)?b.skip:[], allowLatin: String(b.format||'').toLowerCase()==='html' };
             try {
                 const out = await aiComplete(e, String(b.system||''), b.prompt, cap, opts);
                 return J({ok:true, text: out.text, provider: out.provider, model: out.model, ms: out.ms, weak: out.weak || '', tried: out.tried});
